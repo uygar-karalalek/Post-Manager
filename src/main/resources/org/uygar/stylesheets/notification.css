@@ -1,0 +1,23 @@
+/* In-app notification popup (used when the OS has no notification service) */
+
+.root {
+    -fx-background-color: transparent;
+}
+
+.notification-popup {
+    -fx-background-color: -pm-surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -pm-border;
+    -fx-border-radius: 12;
+    -fx-effect: dropshadow(gaussian, -pm-shadow, 18, 0, 0, 4);
+}
+
+.notification-title {
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-text-fill: -pm-text;
+}
+
+.notification-body {
+    -fx-text-fill: -pm-text-muted;
+}

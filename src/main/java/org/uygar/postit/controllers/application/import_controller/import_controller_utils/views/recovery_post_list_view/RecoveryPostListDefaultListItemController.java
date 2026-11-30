@@ -12,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
 import org.uygar.postit.controllers.ControllerType;
 import org.uygar.postit.controllers.application.FXLoader;
 import org.uygar.postit.controllers.loader.WindowLoader;
+import org.uygar.postit.controllers.application.import_controller.import_controller_utils.PostImporter;
 import org.uygar.postit.data.database.DataMiner;
 import org.uygar.postit.data.query_utils.QueryUtils;
 import org.uygar.postit.data.recoveries.post.recovery_folder.reader.RecoveryPostReader;
@@ -45,25 +46,10 @@ public class RecoveryPostListDefaultListItemController extends ListCell<Recovery
     }
 
     private void onImportClicked(ActionEvent event) {
-        // HIDE ALL POST-IT PAGES BEFORE THE IMPORT
-        Post newPost = this.getItem().getNewPost();
-        List<PostIt> newPostIts = this.getItem().getNewPostIts();
-
-        WindowLoader.hideAllControllersWindowsOfType(ControllerType.POSTIT);
-
-        QueryUtils.tryCreateNewPostOnDB(dataMiner, newPost);
-        int newPostID = QueryUtils.getLastCreatedPostId(dataMiner);
-
-        // SET THE ID OF POST BECAUSE THE POST-ITS ORGANIZER RETRIEVES
-        // POST-ITS FROM DB BASED ON THAT DATA OF FATHER POST!
-        // SEE: controllers.post.controller_utilities.controller_manager.initializers.post.initGridPane()
-        newPost.setId(newPostID);
-        this.postGridViewer.postOrganizer.add(newPost);
-
-        newPostIts.forEach(postIt -> {
-            postIt.setPostFatherId(newPostID);
-            QueryUtils.tryCreateNewPostItOnDB(dataMiner, postIt);
-        });
+        if (PostImporter.importPost(this.getItem(), postGridViewer, dataMiner, import_button.getScene().getWindow())) {
+            import_button.setText("Importato");
+            import_button.setDisable(true);
+        }
     }
 
     private void inflateFXML() {
@@ -91,8 +77,10 @@ public class RecoveryPostListDefaultListItemController extends ListCell<Recovery
 
     public void initGraphicsByRecoveryPostReader(RecoveryPostReader postReader) {
         post_name.setText(postReader.getNewPost().getName());
-        num_of_post_its.setText(Integer.toString(postReader.getNewPostIts().size()));
-        date.setText(postReader.getNewPost().getCreationDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        num_of_post_its.setText(postReader.getNewPostIts().size() + " post-it");
+        date.setText("creato il " + postReader.getNewPost().getCreationDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        import_button.setText("Importa");
+        import_button.setDisable(false);
     }
 
 }

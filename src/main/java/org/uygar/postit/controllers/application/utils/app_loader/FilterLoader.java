@@ -32,13 +32,17 @@ public class FilterLoader extends WindowLoader<AppController, FilterController> 
     private void initFilterController() {
         this.childController = (FilterController) FXLoader.getLoadedController("filter", "app");
         this.childController.init(parentController.postGrid);
-        parentController.styleManager.bindStyleSheetWithControllerName("filter", "main", childController.filter);
+        parentController.styleManager.bindStyleSheetWithControllerName("filter", childController.filter);
         initFilterFade();
     }
 
     private Stage getWindow() {
-        return windowInitializer.
-                initializeApplicationWindowAndGet(WindowDimensions.FILTER_WINDOW_DIMENSION, Modality.WINDOW_MODAL, childController.filter, false);
+        Stage stage = windowInitializer.
+                initializeApplicationWindowAndGet(WindowDimensions.FILTER_WINDOW_DIMENSION, Modality.WINDOW_MODAL, childController.filter, true);
+        // It can grow, not shrink below its fields
+        stage.setMinWidth(WindowDimensions.FILTER_WINDOW_DIMENSION.getWidth());
+        stage.setMinHeight(WindowDimensions.FILTER_WINDOW_DIMENSION.getHeight());
+        return stage;
     }
 
     private void initFilterFade() {

@@ -31,8 +31,7 @@ public abstract class WindowLoader<P extends BaseController, C extends BaseContr
     }
 
     protected Stage findStageByControllerType(ControllerType controllerType) {
-        return (Stage) Stage.getWindows().stream().filter(window ->
-                window.getScene().getRoot().getId().equals(controllerType.controllerName))
+        return (Stage) Stage.getWindows().stream().filter(window -> isOfType(window, controllerType))
                 .findFirst().orElseThrow();
     }
 
@@ -41,9 +40,14 @@ public abstract class WindowLoader<P extends BaseController, C extends BaseContr
     }
 
     public static void hideAllControllersWindowsOfType(ControllerType controllerType) {
-        Set<Window> collect = Stage.getWindows().stream().filter(window -> window.getScene()
-                .getRoot().getId().equals(controllerType.controllerName)).collect(Collectors.toSet());
+        Set<Window> collect = Stage.getWindows().stream().filter(window -> isOfType(window, controllerType))
+                .collect(Collectors.toSet());
         collect.forEach(Window::hide);
+    }
+
+    private static boolean isOfType(Window window, ControllerType controllerType) {
+        return window.getScene() != null && window.getScene().getRoot() != null
+                && controllerType.controllerName.equals(window.getScene().getRoot().getId());
     }
 
 }

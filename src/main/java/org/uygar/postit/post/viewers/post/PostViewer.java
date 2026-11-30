@@ -16,7 +16,6 @@ public class PostViewer extends Post {
 
     public void initView() {
         this.view = new PostButton(this);
-        this.view.setId("post");
         BooleanProperty selected = new SimpleBooleanProperty();
         this.view.setUserData(selected);
     }

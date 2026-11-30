@@ -1,14 +1,15 @@
 package org.uygar.postit.data.database;
 
 import org.uygar.postit.data.database.queries.Query;
-import org.uygar.postit.data.structures.PostContainer;
 
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public class DataMiner {
 
@@ -16,7 +17,7 @@ public class DataMiner {
     public ResultSet response;
 
     public DataMiner() {
-        this.dbConnection = new DatabaseConnection(PostContainer.DB_PATH);
+        this.dbConnection = new DatabaseConnection(DatabaseSetup.url());
     }
 
     public void execute(Query query) throws SQLException {
@@ -55,6 +56,56 @@ public class DataMiner {
             e.printStackTrace();
         }
         return result;
+    }
+
+    /**
+     * Runs an INSERT / UPDATE / DELETE with bound parameters, so user text
+     * containing quotes or other special characters is stored verbatim.
+     */
+    public boolean tryExecuteUpdate(String sql, Object... parameters) {
+        try (PreparedStatement statement = dbConnection.getConnection().prepareStatement(sql)) {
+            for (int i = 0; i < parameters.length; i++)
+                statement.setObject(i + 1, parameters[i]);
+            statement.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            System.err.println("Query fallita: " + sql + " -> " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** Runs a parameterized SELECT and returns each row as column label -> value. */
+    public List<Map<String, String>> queryRows(String sql, Object... parameters) {
+        List<Map<String, String>> rows = new ArrayList<>();
+        try (PreparedStatement statement = dbConnection.getConnection().prepareStatement(sql)) {
+            for (int i = 0; i < parameters.length; i++)
+                statement.setObject(i + 1, parameters[i]);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                int columns = resultSet.getMetaData().getColumnCount();
+                while (resultSet.next()) {
+                    Map<String, String> row = new HashMap<>();
+                    for (int i = 1; i <= columns; i++)
+                        row.put(resultSet.getMetaData().getColumnLabel(i), resultSet.getString(i));
+                    rows.add(row);
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return rows;
+    }
+
+    public Optional<Integer> queryInt(String sql, Object... parameters) {
+        try (PreparedStatement statement = dbConnection.getConnection().prepareStatement(sql)) {
+            for (int i = 0; i < parameters.length; i++)
+                statement.setObject(i + 1, parameters[i]);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? Optional.of(resultSet.getInt(1)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return Optional.empty();
+        }
     }
 
     public boolean tryExecute(Query query) {

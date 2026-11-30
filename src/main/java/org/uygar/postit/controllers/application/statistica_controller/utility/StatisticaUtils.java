@@ -27,7 +27,9 @@ public class StatisticaUtils {
         frequenza.setLowerBound(lower);
         frequenza.setUpperBound(upper);
         frequenza.setTickUnit(unit);
-        frequenza.setAutoRanging(false);
+        // The counters keep growing: a fixed upper bound would cut the highest values
+        frequenza.setAutoRanging(true);
+        frequenza.setForceZeroInRange(true);
         return frequenza;
     }
 

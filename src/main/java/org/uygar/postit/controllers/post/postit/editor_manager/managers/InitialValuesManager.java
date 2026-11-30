@@ -2,6 +2,7 @@ package org.uygar.postit.controllers.post.postit.editor_manager.managers;
 
 import javafx.scene.control.SpinnerValueFactory;
 import org.uygar.postit.controllers.post.postit.editor_manager.PostItEditorManager;
+import org.uygar.postit.post.properties.Reminder;
 
 import java.util.stream.IntStream;
 
@@ -18,6 +19,8 @@ public class InitialValuesManager extends EditorManager {
     public void initialize() {
         this.getManager().getPostItController().prioritySpinner.setValueFactory(
                 new SpinnerValueFactory.IntegerSpinnerValueFactory(MIN_PRIORITY, MAX_PRIORITY));
+        this.getManager().getPostItController().reminderChoice.getItems().setAll(Reminder.values());
+        this.getManager().getPostItController().reminderChoice.setValue(Reminder.AT_DEADLINE);
     }
 
     public static boolean isPriorityValid(Integer priority) {

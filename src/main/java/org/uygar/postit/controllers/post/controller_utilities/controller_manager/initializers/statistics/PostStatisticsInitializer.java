@@ -15,7 +15,7 @@ import java.util.function.Predicate;
 
 public class PostStatisticsInitializer extends PostControllerWrapper implements TabInitializer {
 
-    public static final String PLACEHOLDER_TEXT = "CREATE POSTS TO VIEW STATISTICS!";
+    public static final String PLACEHOLDER_TEXT = "Aggiungi qualche post-it per vedere le statistiche.";
     private static final double FLOW_SCROLL_STATISTICS_GAP = 10;
 
     private final ChartGroupManager manager;
@@ -41,7 +41,7 @@ public class PostStatisticsInitializer extends PostControllerWrapper implements 
     }
 
     private void onStatisticsChartClickedUpdateAllCharts(ObservableValue<? extends Tab> obs, Tab oldTab, Tab newTab) {
-        if (newTab.getText().equalsIgnoreCase("statistics")) {
+        if ("statsTab".equals(newTab.getId())) {
             if (this.manager.isEmpty())
                 this.fillStatisticalPanel();
             if (this.manager.thereAreZeroPostIts())
@@ -63,6 +63,7 @@ public class PostStatisticsInitializer extends PostControllerWrapper implements 
 
     private void addPlaceHolder() {
         Text placeHolder = new Text(PLACEHOLDER_TEXT);
+        placeHolder.getStyleClass().add("placeholder-text");
 
         StackPane placeHolderContainer = new StackPane(placeHolder);
 

@@ -4,78 +4,59 @@ import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.ListChangeListener;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
+import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
+import org.uygar.postit.data.database.DataMiner;
 import org.uygar.postit.data.structures.PostContainerOrganizer;
 import org.uygar.postit.post.Post;
 import org.uygar.postit.post.viewers.post.post_button.ButtonOrganizer;
 import org.uygar.postit.post.viewers.post.post_button.PostButton;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
-public class PostGridViewer extends GridPane {
+/**
+ * The list of posts in the sidebar of the main window. One click shows the post-its
+ * of a post next to it; the arrow keys and Ctrl+1..9 move between posts.
+ */
+public class PostGridViewer extends VBox {
 
     public PostContainerOrganizer postOrganizer;
     public ButtonOrganizer buttonOrganizer;
     public ObjectProperty<Post> selected = new SimpleObjectProperty<>();
 
-    private static final double POST_BUTTON_WIDTH_DIVISOR = 2.25;
-    private static final double HEIGHT = 300;
-    private static final double WIDTH = 500;
-
-    private static final double POST_BUTTON_HEIGHT = 60;
-    private static final int DEF_COLS = 2;
+    private Predicate<Post> condition = post -> true;
 
     public PostGridViewer(PostContainerOrganizer postOrganizer) {
-        this.setMinSize(WIDTH, HEIGHT);
         this.setId("postGridViewer");
+        this.setSpacing(2);
         this.postOrganizer = postOrganizer;
         this.buttonOrganizer = new ButtonOrganizer(postOrganizer);
         this.postOrganizer.getPostList().addListener(this::onPostListChanged);
-
-        Predicate<Post> always = post -> true;
-        showPostsByCondition(always);
+        this.selected.addListener((obs, oldPost, newPost) -> rows().forEach(row -> row.setSelected(row.getPost().equals(newPost))));
+        showPostsByCondition(condition);
     }
 
     private void showPostsByCondition(Predicate<Post> predicate) {
+        this.condition = predicate;
         this.getChildren().clear();
-        int postItNumber = 0;
-        for (PostButton element : buttonOrganizer) {
-            if (predicate.test(element.getPost())) {
-                addAndInitPostButton(element, getColCount(postItNumber), getRowCount(postItNumber));
-                postItNumber++;
+        int number = 0;
+        for (PostButton row : buttonOrganizer) {
+            if (predicate.test(row.getPost())) {
+                initRow(row);
+                row.setShortcut(++number);
+                this.getChildren().add(row);
             }
         }
     }
 
     public void onPostListChanged(ListChangeListener.Change<? extends Post> change) {
-        while (change.next()) {
-            if (change.wasAdded())
-                updateLastWhenAdded();
-            else if (change.wasRemoved())
-                change.getRemoved().forEach(this::updateWhenRemoved);
-        }
-    }
-
-    public void updateLastWhenAdded() {
-        int postIndex = this.getChildren().size();
-        int col = getColCount(postIndex);
-        int row = getRowCount(postIndex);
-
-        addAndInitPostButton(buttonOrganizer.getLastPostView(), col, row);
-    }
-
-    public void updateWhenRemoved(Post post) {
-        int removedIndex = findPostIndexInViewList(post);
-        this.getChildren().remove(removedIndex);
-        onPostRemovedChangeButtonConstraints(removedIndex);
-    }
-
-    private void onPostRemovedChangeButtonConstraints(int postIndex) {
-        if (postIndex == this.getChildren().size()) return;
-        GridPane.setConstraints(this.getChildren().get(postIndex), getColCount(postIndex), getRowCount(postIndex));
-        onPostRemovedChangeButtonConstraints(++postIndex);
+        showPostsByCondition(condition);
     }
 
     public void filterPostsNameContaining(String letters) {
@@ -86,51 +67,90 @@ public class PostGridViewer extends GridPane {
         showPostsByCondition(predicate);
     }
 
-    private void addAndInitPostButton(PostButton view, int col, int row) {
-        handleOnPostViewSelected(view);
-        view.prefWidthProperty().bind(this.widthProperty().divide(POST_BUTTON_WIDTH_DIVISOR));
-        view.prefHeightProperty().bind(this.heightProperty().multiply(POST_BUTTON_HEIGHT / 487));
-        this.add(view, col, row);
+    private void initRow(PostButton row) {
+        row.setSelected(row.getPost().equals(selected.get()));
+        row.setMaxWidth(Double.MAX_VALUE);
+        if (row.getProperties().containsKey("initialized")) return;
+        row.getProperties().put("initialized", true);
+        row.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
+            if (event.getButton() == MouseButton.PRIMARY) selected.set(row.getPost());
+        });
     }
 
-    private void handleOnPostViewSelected(PostButton view) {
-        view.addEventHandler(MouseEvent.MOUSE_CLICKED,
-                mouseEvent -> {
-                    selected.set(view.getPost());
-                    view.setDisable(true);
-                });
+    /** Selects the post as if its row had been clicked. */
+    public void openPost(Post post) {
+        selected.set(post == null ? null : canonical(post));
+    }
+
+    // The instance shown in the list: renaming or deleting it updates the list
+    private Post canonical(Post post) {
+        for (PostButton row : buttonOrganizer)
+            if (row.getPost().equals(post)) return row.getPost();
+        return post;
     }
 
     public void noPostSelected() {
         this.selected.set(null);
     }
 
-    public int findPostIndexInViewList(Post post) {
-        for (int i = 0; i < this.getChildren().size(); i++) {
-            Node current = this.getChildren().get(i);
-            if (current instanceof PostButton) {
-                PostButton postButton = (PostButton) current;
-                if (postButton.getPost().equals(post))
-                    return i;
+    /** The visible posts, in the order of the list. */
+    public List<Post> visiblePosts() {
+        return rows().stream().map(PostButton::getPost).collect(Collectors.toList());
+    }
+
+    /** Moves the selection up (-1) or down (+1) in the visible list. */
+    public void selectRelative(int step) {
+        List<Post> posts = visiblePosts();
+        if (posts.isEmpty()) return;
+        int index = posts.indexOf(selected.get());
+        int next = index < 0 ? (step > 0 ? 0 : posts.size() - 1) : Math.floorMod(index + step, posts.size());
+        selected.set(posts.get(next));
+    }
+
+    /** Selects the n-th visible post (1-based), as with Ctrl+1..9. */
+    public void selectNumber(int number) {
+        List<Post> posts = visiblePosts();
+        if (number >= 1 && number <= posts.size()) selected.set(posts.get(number - 1));
+    }
+
+    public Optional<Post> firstVisible() {
+        return visiblePosts().stream().findFirst();
+    }
+
+    /** Updates the "to do" and "expired" counters of every post with one query. */
+    public void refreshCounts(DataMiner dataMiner) {
+        String now = LocalDateTime.now().toString();
+        Map<Integer, int[]> counts = new java.util.HashMap<>();
+        for (Map<String, String> row : dataMiner.queryRows(
+                "SELECT postId, SUM(CASE WHEN done IS NULL OR done <> 'true' THEN 1 ELSE 0 END) AS todo, " +
+                        "SUM(CASE WHEN (done IS NULL OR done <> 'true') AND endDate IS NOT NULL AND endDate <> '' " +
+                        "AND endDate < ? THEN 1 ELSE 0 END) AS expired FROM postit GROUP BY postId", now)) {
+            try {
+                counts.put(Integer.parseInt(row.get("postId")),
+                        new int[]{Integer.parseInt(row.get("todo")), Integer.parseInt(row.get("expired"))});
+            } catch (NumberFormatException ignored) {
             }
         }
-        return -1;
+        for (PostButton row : buttonOrganizer) {
+            int[] count = counts.getOrDefault(row.getPost().getId(), new int[]{0, 0});
+            row.setCounts(count[0], count[1]);
+        }
+    }
+
+    public int findPostIndexInViewList(Post post) {
+        return visiblePosts().indexOf(post);
     }
 
     public void enablePostApplicationButton(Post post) {
-        this.getChildren().stream().filter(node -> {
-            if (node instanceof Button)
-                return ((Button) node).getText().equals(post.getName());
-            return false;
-        }).findFirst().ifPresent(postBtn -> postBtn.setDisable(false));
     }
 
-    private int getColCount(int postIndex) {
-        return postIndex % DEF_COLS;
+    private List<PostButton> rows() {
+        return getChildren().stream().filter(node -> node instanceof PostButton)
+                .map(node -> (PostButton) node).collect(Collectors.toList());
     }
 
-    private int getRowCount(int postIndex) {
-        return postIndex / DEF_COLS;
+    public Optional<Node> rowOf(Post post) {
+        return rows().stream().filter(row -> row.getPost().equals(post)).map(row -> (Node) row).findFirst();
     }
 
 }

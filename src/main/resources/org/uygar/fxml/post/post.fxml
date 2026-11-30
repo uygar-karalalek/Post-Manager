@@ -1,199 +1,187 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.chart.PieChart?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.SplitMenuButton?>
 <?import javafx.scene.control.Tab?>
 <?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.TextField?>
-<?import javafx.scene.control.TitledPane?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox fx:id="post" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" stylesheets="@../../stylesheets/post/post_black.css" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.uygar.postit.controllers.post.PostController">
+<VBox fx:id="post" id="postWorkspace" styleClass="post-workspace" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.uygar.postit.controllers.post.PostController">
    <children>
-      <TabPane fx:id="rootTabPane" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="700.0" prefWidth="602.0" tabClosingPolicy="UNAVAILABLE">
+      <HBox fx:id="postHeader" alignment="CENTER_LEFT" spacing="12.0" styleClass="post-header">
+         <children>
+            <Label fx:id="postAvatar" styleClass="post-header-avatar" />
+            <VBox spacing="1.0" HBox.hgrow="ALWAYS">
+               <children>
+                  <Label id="title" fx:id="postTitle" styleClass="post-header-title" />
+                  <Label fx:id="postSummary" styleClass="muted" />
+               </children>
+            </VBox>
+            <Button fx:id="newPostItButton" mnemonicParsing="false" onAction="#onAggiungi" styleClass="accent" text="+  Nuovo documento">
+               <tooltip><Tooltip text="Ctrl+N" /></tooltip>
+            </Button>
+         </children>
+      </HBox>
+      <TabPane fx:id="rootTabPane" styleClass="post-tabs" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
          <tabs>
-            <Tab text="Post">
+            <Tab fx:id="postTab" text="Documenti">
                <content>
-                  <BorderPane prefHeight="629.0">
-                     <left>
-                        <VBox id="postActions" fx:id="vBoxOperationsContainer" maxHeight="-Infinity" maxWidth="-Infinity" prefHeight="643.0" prefWidth="250.0" BorderPane.alignment="TOP_LEFT">
+                  <BorderPane>
+                     <top>
+                        <VBox>
                            <children>
-                              <Label id="title" fx:id="postTitle" prefHeight="31.0" prefWidth="270.0">
-                                 <VBox.margin>
-                                    <Insets />
-                                 </VBox.margin></Label>
-                              <PieChart fx:id="pieChart" legendVisible="false" prefHeight="230.0" prefWidth="262.0">
-                                 <VBox.margin>
-                                    <Insets bottom="20.0" left="10.0" top="20.0" />
-                                 </VBox.margin>
-                              </PieChart>
-                              <TextField id="titoloField" fx:id="srcBar" maxWidth="180.0" prefHeight="40.0" prefWidth="180.0" promptText="cerca tramite titolo...">
-                                 <VBox.margin>
-                                    <Insets bottom="5.0" left="30.0" right="30.0" />
-                                 </VBox.margin>
-                              </TextField>
-                              <Button id="btn" mnemonicParsing="false" onMouseClicked="#onAggiungi" text="Aggiungi" />
-                              <Button id="btn" mnemonicParsing="false" onMouseClicked="#onOrdina" prefWidth="133.0" text="Ordina" />
-                              <Button id="btn" mnemonicParsing="false" onMouseClicked="#onFilter" text="Filtra" />
-                              <Button id="btn" mnemonicParsing="false" onMouseClicked="#onSettings" prefWidth="133.0" text="Impostazioni" />
-                              <Button id="esciBtn" mnemonicParsing="false" onMouseClicked="#onExit" prefWidth="133.0" text="Esci">
-                                 <VBox.margin>
-                                    <Insets top="20.0" />
-                                 </VBox.margin>
-                              </Button>
+                        <HBox fx:id="quickAddBar" alignment="CENTER_LEFT" spacing="10.0" styleClass="quick-add-bar">
+                           <children>
+                              <TextField fx:id="quickAddField" promptText="+  Scrivi un post-it e premi Invio   ·   es. domani 14:30 !8 #rosso Chiamare Luca // dettagli" styleClass="quick-add-field" HBox.hgrow="ALWAYS" />
+                              <Label fx:id="quickAddPreview" styleClass="quick-add-preview" />
+                           </children>
+                        </HBox>
+                        <FlowPane fx:id="boardToolbar" hgap="8.0" rowValignment="CENTER" styleClass="board-toolbar" vgap="8.0">
+                           <children>
+                              <TextField id="titoloField" fx:id="srcBar" prefWidth="210.0" promptText="Cerca nei post-it  (Ctrl+F)" styleClass="search-field" />
+                              <HBox fx:id="stateChips" alignment="CENTER_LEFT" spacing="4.0" styleClass="chip-group" />
+                              <Label fx:id="filterBadge" styleClass="filter-badge" text="Filtro attivo ✕" />
+                              <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                 <children>
+                                    <ComboBox fx:id="quickSortBox" prefWidth="175.0" styleClass="toolbar-combo" />
+                                    <HBox styleClass="segmented">
+                                       <children>
+                                          <ToggleButton fx:id="cardsViewButton" mnemonicParsing="false" styleClass="segment, segment-left" text="▦ Schede" />
+                                          <ToggleButton fx:id="listViewButton" mnemonicParsing="false" styleClass="segment, segment-right" text="☰ Lista" />
+                                       </children>
+                                    </HBox>
+                                 </children>
+                              </HBox>
+                           </children>
+                        </FlowPane>
                            </children>
                         </VBox>
-                     </left>
+                     </top>
                      <center>
-                        <ScrollPane fx:id="gridFatherScroll" minHeight="487.0" minWidth="320.0" prefHeight="487.0" prefWidth="352.0" BorderPane.alignment="TOP_LEFT" />
+                        <ScrollPane fx:id="gridFatherScroll" fitToWidth="true" styleClass="board-scroll" />
                      </center>
                   </BorderPane>
                </content>
             </Tab>
-            <Tab text="Settings">
+            <Tab fx:id="settingsTab" text="Impostazioni">
                <content>
-                  <VBox id="settingsTabBox" alignment="TOP_CENTER" prefHeight="665.0" prefWidth="600.0">
-                     <children>
-                        <TitledPane text="Post Settings">
-                           <content>
-                              <GridPane id="settingsGrid" alignment="CENTER" hgap="5.0" vgap="10.0">
-                                 <columnConstraints>
-                                    <ColumnConstraints halignment="LEFT" hgrow="SOMETIMES" maxWidth="112.0" minWidth="10.0" prefWidth="112.0" />
-                                    <ColumnConstraints hgrow="SOMETIMES" maxWidth="217.0" minWidth="10.0" prefWidth="217.0" />
-                                 </columnConstraints>
-                                 <rowConstraints>
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                 </rowConstraints>
+                  <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="plain-scroll">
+                     <content>
+                        <VBox id="settingsTabBox" maxWidth="720.0" spacing="16.0">
+                           <padding>
+                              <Insets bottom="20.0" left="24.0" right="24.0" top="20.0" />
+                           </padding>
+                           <children>
+                              <VBox spacing="12.0" styleClass="card">
                                  <children>
-                                    <Label prefHeight="17.0" styleClass="setLabel" text="Nome del post" />
-                                    <TextField fx:id="nomePostField" prefHeight="25.0" prefWidth="194.0" text="Ciao come va" GridPane.columnIndex="1">
-                                       <GridPane.margin>
-                                          <Insets />
-                                       </GridPane.margin>
-                                    </TextField>
-                                    <Label styleClass="setLabel" text="Tipo ordinamento" GridPane.rowIndex="1" />
-                                    <Label styleClass="setLabel" text="Modifica post" GridPane.rowIndex="2" />
-                                    <SplitMenuButton id="tipoOrdinamentoField" fx:id="tipoOrdinamentoField" mnemonicParsing="false" popupSide="RIGHT" prefHeight="26.0" prefWidth="200.0" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                                    <HBox alignment="CENTER_LEFT" prefHeight="30.0" spacing="20.0" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                    <Label styleClass="card-title" text="Post" />
+                                    <GridPane hgap="12.0" vgap="10.0">
+                                       <columnConstraints>
+                                          <ColumnConstraints minWidth="140.0" />
+                                          <ColumnConstraints hgrow="ALWAYS" />
+                                       </columnConstraints>
                                        <children>
-                                          <Button id="setSalvaBtn" fx:id="postSaveButton" mnemonicParsing="false" onMouseClicked="#onSavePostSettings" prefHeight="32.0" prefWidth="121.0" styleClass="setBtn" text="Salva" />
-                                          <Button id="setResetBtn" fx:id="postResetButton" mnemonicParsing="false" onMouseClicked="#onResetPostSettings" prefHeight="32.0" prefWidth="121.0" styleClass="setBtn" text="Reset" />
-                                          <Button id="setRimuoviBtn" fx:id="postRemoveButton" mnemonicParsing="false" onMouseClicked="#onRemovePost" prefHeight="32.0" prefWidth="121.0" styleClass="setBtn" text="Rimuovi" />
+                                          <Label styleClass="field-label" text="Nome del post" />
+                                          <TextField fx:id="nomePostField" GridPane.columnIndex="1" />
+                                          <Label styleClass="field-label" text="Ordina i post-it per" GridPane.rowIndex="1" />
+                                          <ComboBox fx:id="tipoOrdinamentoField" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                                        </children>
-                                       <GridPane.margin>
-                                          <Insets />
-                                       </GridPane.margin>
-                                       <padding>
-                                          <Insets right="-10.0" />
-                                       </padding>
+                                    </GridPane>
+                                    <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                       <children>
+                                          <Button id="setSalvaBtn" fx:id="postSaveButton" mnemonicParsing="false" onAction="#onSavePostSettings" styleClass="accent" text="Salva" />
+                                          <Button id="setResetBtn" fx:id="postResetButton" mnemonicParsing="false" onAction="#onResetPostSettings" text="Annulla modifiche" />
+                                          <Region HBox.hgrow="ALWAYS" />
+                                          <Button id="setRimuoviBtn" fx:id="postRemoveButton" mnemonicParsing="false" onAction="#onRemovePost" styleClass="danger-outline" text="Elimina post" />
+                                       </children>
                                     </HBox>
                                  </children>
-                              </GridPane>
-                           </content>
-                        </TitledPane>
-                        <TitledPane text="Filter">
-                           <content>
-                              <GridPane id="settingsGrid" alignment="CENTER" hgap="5.0" vgap="10.0">
-                                 <columnConstraints>
-                                    <ColumnConstraints halignment="LEFT" hgrow="SOMETIMES" maxWidth="70.0" minWidth="10.0" prefWidth="70.0" />
-                                    <ColumnConstraints hgrow="SOMETIMES" maxWidth="217.0" minWidth="10.0" prefWidth="217.0" />
-                                 </columnConstraints>
-                                 <rowConstraints>
-                                    <RowConstraints maxHeight="40.0" minHeight="10.0" prefHeight="40.0" vgrow="SOMETIMES" />
-                                    <RowConstraints maxHeight="40.0" minHeight="10.0" prefHeight="40.0" vgrow="SOMETIMES" />
-                                    <RowConstraints maxHeight="40.0" minHeight="10.0" prefHeight="40.0" vgrow="SOMETIMES" />
-                                    <RowConstraints maxHeight="82.0" minHeight="10.0" prefHeight="70.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                 </rowConstraints>
+                              </VBox>
+                              <VBox spacing="12.0" styleClass="card">
                                  <children>
-                                    <Label prefHeight="17.0" styleClass="setLabel" text="Contiene" />
-                                    <TextField fx:id="postItTitleContains" prefHeight="25.0" prefWidth="323.0" promptText="cosa contiene?" GridPane.columnIndex="1">
-                                       <GridPane.margin>
-                                          <Insets />
-                                       </GridPane.margin>
-                                    </TextField>
-                                    <Label styleClass="setLabel" text="Modifica" GridPane.rowIndex="4" />
-                                    <HBox alignment="CENTER_LEFT" prefHeight="100.0" spacing="20.0" GridPane.columnIndex="1" GridPane.rowIndex="4">
+                                    <Label styleClass="card-title" text="Filtra i post-it" />
+                                    <GridPane hgap="12.0" vgap="10.0">
+                                       <columnConstraints>
+                                          <ColumnConstraints minWidth="140.0" />
+                                          <ColumnConstraints hgrow="ALWAYS" />
+                                       </columnConstraints>
                                        <children>
-                                          <Button id="setRimuoviBtn" fx:id="filterButton" mnemonicParsing="false" onMouseClicked="#onFilter" prefHeight="32.0" prefWidth="121.0" styleClass="setBtn" text="Filtra" />
-                                          <Button id="setSalvaBtn" fx:id="filterSaveButton" mnemonicParsing="false" onMouseClicked="#onSaveFilter" prefHeight="32.0" prefWidth="121.0" styleClass="setBtn" text="Salva" />
-                                          <Button id="setResetBtn" fx:id="filterResetButton" mnemonicParsing="false" onMouseClicked="#onFilterReset" prefHeight="32.0" prefWidth="68.0" styleClass="setBtn" text="Reset" />
+                                          <Label styleClass="field-label" text="Il titolo contiene" />
+                                          <TextField fx:id="postItTitleContains" promptText="qualsiasi testo" GridPane.columnIndex="1" />
+                                          <Label styleClass="field-label" text="Il titolo inizia con" GridPane.rowIndex="1" />
+                                          <TextField fx:id="postItTitleBegins" promptText="qualsiasi testo" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                          <Label styleClass="field-label" text="Priorità" GridPane.rowIndex="2" />
+                                          <TextField fx:id="postItPriorityField" promptText="da 1 a 10" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                          <Label styleClass="field-label" text="Scadenza tra" GridPane.rowIndex="3" />
+                                          <HBox alignment="CENTER_LEFT" spacing="8.0" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                                             <children>
+                                                <DatePicker fx:id="postTraField1" editable="false" maxWidth="Infinity" promptText="dal" HBox.hgrow="ALWAYS" />
+                                                <Label styleClass="muted" text="e" />
+                                                <DatePicker fx:id="postTraField2" editable="false" maxWidth="Infinity" promptText="al" HBox.hgrow="ALWAYS" />
+                                             </children>
+                                          </HBox>
+                                       </children>
+                                    </GridPane>
+                                    <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                       <children>
+                                          <Button id="setRimuoviBtn" fx:id="filterButton" mnemonicParsing="false" onAction="#onFilter" styleClass="accent" text="Applica filtro" />
+                                          <Button id="setSalvaBtn" fx:id="filterSaveButton" mnemonicParsing="false" onAction="#onSaveFilter" text="Salva senza applicare" />
+                                          <Button id="setResetBtn" fx:id="filterResetButton" mnemonicParsing="false" onAction="#onFilterReset" text="Rimuovi filtro" />
                                        </children>
                                     </HBox>
-                                    <Label prefHeight="17.0" styleClass="setLabel" text="Inizia" GridPane.rowIndex="1" />
-                                    <TextField fx:id="postItTitleBegins" prefHeight="25.0" prefWidth="323.0" promptText="con cosa inizia?" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                                    <Label prefHeight="17.0" styleClass="setLabel" text="Priority" GridPane.rowIndex="2" />
-                                    <TextField fx:id="postItPriorityField" prefHeight="25.0" prefWidth="184.0" promptText="quale priorità?" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                                    <VBox alignment="CENTER_LEFT" prefWidth="194.0" spacing="5.0" GridPane.columnIndex="1" GridPane.rowIndex="3">
-                                       <children>
-                                          <DatePicker fx:id="postTraField2" editable="false" promptText="prima data" styleClass="traDate" />
-                                          <DatePicker fx:id="postTraField1" editable="false" promptText="seconda data" styleClass="traDate" />
-                                       </children>
-                                    </VBox>
-                                    <Label prefHeight="15.0" prefWidth="59.0" styleClass="setLabel" text="Date" GridPane.rowIndex="3" />
                                  </children>
-                              </GridPane>
-                           </content>
-                        </TitledPane>
-                        <TitledPane text="Export">
-                           <content>
-                              <GridPane id="settingsGrid" alignment="CENTER" hgap="5.0" prefHeight="163.0" prefWidth="600.0" vgap="10.0">
-                                 <columnConstraints>
-                                    <ColumnConstraints halignment="LEFT" hgrow="SOMETIMES" maxWidth="112.0" minWidth="10.0" prefWidth="112.0" />
-                                    <ColumnConstraints hgrow="SOMETIMES" maxWidth="217.0" minWidth="10.0" prefWidth="217.0" />
-                                 </columnConstraints>
-                                 <rowConstraints>
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                    <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
-                                 </rowConstraints>
+                              </VBox>
+                              <VBox spacing="12.0" styleClass="card">
                                  <children>
-                                    <HBox alignment="CENTER_LEFT" prefHeight="40.0" prefWidth="329.0" spacing="20.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                    <Label styleClass="card-title" text="Esporta" />
+                                    <Label styleClass="muted" text="Salva il post e i suoi post-it in una cartella, per fare un backup o spostarli su un altro computer." wrapText="true" />
+                                    <HBox alignment="CENTER_LEFT" spacing="8.0">
                                        <children>
-                                          <Button id="setSalvaBtn" maxWidth="70.0" mnemonicParsing="false" onAction="#onExport" onMouseClicked="#onSavePostSettings" prefHeight="23.0" prefWidth="80.0" styleClass="setBtn" text="Esporta" />
-                                          <Button id="setRimuoviBtn" minWidth="119.0" mnemonicParsing="false" onAction="#onExportAndDelete" onMouseClicked="#onRemovePost" prefHeight="23.0" prefWidth="119.0" styleClass="setBtn" text="Esporta ed elimina" />
+                                          <TextField fx:id="exportFolderField" editable="false" promptText="Scegli una cartella..." HBox.hgrow="ALWAYS" />
+                                          <Button mnemonicParsing="false" onAction="#onChooseExportFolder" text="Sfoglia..." />
                                        </children>
-                                       <padding>
-                                          <Insets right="-10.0" />
-                                       </padding>
                                     </HBox>
-                                    <Label prefHeight="15.0" prefWidth="103.0" styleClass="setLabel" text="Esporta" GridPane.rowIndex="1" />
-                                    <Label prefHeight="15.0" prefWidth="103.0" styleClass="setLabel" text="Default folder" />
-                                    <SplitMenuButton id="tipoOrdinamentoField" fx:id="defaultFolderButton" mnemonicParsing="false" popupSide="RIGHT" prefHeight="26.0" prefWidth="200.0" GridPane.columnIndex="1" />
+                                    <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                       <children>
+                                          <Button id="setSalvaBtn" mnemonicParsing="false" onAction="#onExport" styleClass="accent" text="Esporta" />
+                                          <Region HBox.hgrow="ALWAYS" />
+                                          <Button id="setRimuoviBtn" mnemonicParsing="false" onAction="#onExportAndDelete" styleClass="danger-outline" text="Esporta ed elimina" />
+                                       </children>
+                                    </HBox>
                                  </children>
-                                 <padding>
-                                    <Insets bottom="30.0" top="20.0" />
-                                 </padding>
-                              </GridPane>
-                           </content>
-                        </TitledPane>
-                     </children>
-                  </VBox>
-               </content></Tab>
-            <Tab text="Statistics">
+                              </VBox>
+                           </children>
+                        </VBox>
+                     </content>
+                  </ScrollPane>
+               </content>
+            </Tab>
+            <Tab id="statsTab" fx:id="statsTab" text="Statistiche">
                <content>
-                  <ScrollPane fx:id="statsScrollPane" fitToWidth="true" prefHeight="200.0" style="-fx-background-color: brown;">
+                  <ScrollPane fx:id="statsScrollPane" fitToWidth="true" styleClass="plain-scroll">
                      <content>
                         <HBox alignment="TOP_CENTER">
                            <children>
-                              <FlowPane fx:id="statsPane" alignment="TOP_CENTER" columnHalignment="CENTER" hgap="100.0" maxWidth="1300.0" prefWidth="3000.0" prefWrapLength="0.0" style="-fx-background-color: blue;" vgap="100.0" />
+                              <FlowPane fx:id="statsPane" alignment="TOP_CENTER" columnHalignment="CENTER" hgap="24.0" maxWidth="1300.0" prefWidth="3000.0" prefWrapLength="0.0" styleClass="stats-pane" vgap="24.0" />
                            </children>
                         </HBox>
                      </content>
                   </ScrollPane>
-               </content></Tab>
+               </content>
+            </Tab>
          </tabs>
       </TabPane>
    </children>

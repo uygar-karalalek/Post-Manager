@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane fx:id="settings" styleClass="window-root" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.uygar.postit.controllers.application.settings_controller.SettingsController">
+   <top>
+      <VBox styleClass="dialog-header">
+         <children>
+            <Label styleClass="page-title" text="Impostazioni" />
+            <Label styleClass="muted" text="Le modifiche vengono applicate subito." />
+         </children>
+      </VBox>
+   </top>
+   <center>
+      <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="plain-scroll">
+         <content>
+            <VBox spacing="16.0">
+               <padding>
+                  <Insets bottom="16.0" left="20.0" right="20.0" top="4.0" />
+               </padding>
+               <children>
+                  <VBox spacing="10.0" styleClass="card">
+                     <children>
+                        <Label styleClass="card-title" text="Aspetto" />
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                           <children>
+                              <Label minWidth="160.0" text="Tema" />
+                              <ComboBox fx:id="themeChoice" maxWidth="Infinity" HBox.hgrow="ALWAYS" />
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+                  <VBox spacing="10.0" styleClass="card">
+                     <children>
+                        <Label styleClass="card-title" text="Promemoria" />
+                        <CheckBox fx:id="remindersEnabled" mnemonicParsing="false" text="Mostra una notifica quando un post-it sta per scadere" />
+                        <CheckBox fx:id="remindersPersistent" mnemonicParsing="false" text="Tieni le notifiche sullo schermo finché non le chiudo" />
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                           <children>
+                              <Label minWidth="160.0" text="Per i nuovi post-it" />
+                              <ComboBox fx:id="defaultReminderChoice" maxWidth="Infinity" HBox.hgrow="ALWAYS" />
+                           </children>
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                           <children>
+                              <Label fx:id="notifierLabel" styleClass="muted" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                              <Button minWidth="-Infinity" mnemonicParsing="false" onAction="#onTestNotification" text="Notifica di prova" />
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+                  <VBox spacing="10.0" styleClass="card">
+                     <children>
+                        <Label styleClass="card-title" text="Servizi collegati" />
+                        <Label styleClass="muted" text="La chiave di ScrapingBee serve alle fonti che leggono pagine web protette o costruite con JavaScript (es. Unia, USS/SGB negli scioperi a Berna)." wrapText="true" />
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label minWidth="160.0" text="Chiave API ScrapingBee" />
+                              <PasswordField fx:id="scrapingBeeKeyField" promptText="Incolla qui la chiave" HBox.hgrow="ALWAYS" />
+                              <TextField fx:id="scrapingBeeKeyVisible" managed="false" visible="false" HBox.hgrow="ALWAYS" />
+                              <ToggleButton fx:id="showKeyButton" minWidth="-Infinity" mnemonicParsing="false" text="Mostra" />
+                           </children>
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label fx:id="scrapingBeeStatus" styleClass="muted" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                              <Hyperlink fx:id="scrapingBeeSignup" minWidth="-Infinity" text="Ottieni una chiave" />
+                              <Button fx:id="checkKeyButton" minWidth="-Infinity" mnemonicParsing="false" onAction="#onCheckScrapingBeeKey" text="Salva e verifica" />
+                           </children>
+                        </HBox>
+                        <Separator />
+                        <Label styleClass="muted" text="L'intelligenza artificiale legge ogni notizia trovata: restano solo gli scioperi veri di oggi e dei prossimi giorni, con data, dimensione e organizzatori. Il modello locale gira su questo computer, gratis e senza internet (Ollama)." wrapText="true" />
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label minWidth="160.0" text="Intelligenza artificiale" />
+                              <ComboBox fx:id="aiEngineChoice" maxWidth="Infinity" HBox.hgrow="ALWAYS" />
+                           </children>
+                        </HBox>
+                        <HBox fx:id="ollamaRow" alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label minWidth="160.0" text="Modello locale" />
+                              <ComboBox fx:id="ollamaModelChoice" maxWidth="Infinity" HBox.hgrow="ALWAYS" />
+                           </children>
+                        </HBox>
+                        <HBox fx:id="claudeRow" alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label minWidth="160.0" text="Chiave API Claude" />
+                              <PasswordField fx:id="claudeKeyField" promptText="sk-ant-..." HBox.hgrow="ALWAYS" />
+                              <Hyperlink fx:id="claudeSignup" minWidth="-Infinity" text="Ottieni una chiave" />
+                           </children>
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label fx:id="claudeStatus" styleClass="muted" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                              <Button fx:id="checkClaudeButton" minWidth="-Infinity" mnemonicParsing="false" onAction="#onCheckClaudeKey" text="Salva e prova" />
+                           </children>
+                        </HBox>
+                        <Separator />
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
+                           <children>
+                              <Label minWidth="160.0" text="Porta del webhook" />
+                              <Spinner fx:id="webhookPortSpinner" editable="true" prefWidth="110.0" />
+                              <Label styleClass="muted" text="solo da questo computer (127.0.0.1)" />
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+                  <VBox spacing="10.0" styleClass="card">
+                     <children>
+                        <Label styleClass="card-title" text="Sistema" />
+                        <CheckBox fx:id="runInBackground" mnemonicParsing="false" text="Continua in background quando chiudo la finestra" />
+                        <CheckBox fx:id="autostart" mnemonicParsing="false" text="Avvia Post Manager all'accesso (in background)" />
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                           <children>
+                              <Label fx:id="launcherLabel" styleClass="muted" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                              <Button fx:id="launcherButton" minWidth="-Infinity" mnemonicParsing="false" onAction="#onToggleLauncher" />
+                           </children>
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                           <children>
+                              <Label fx:id="dataFolderLabel" styleClass="muted" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity" />
+                              <Button minWidth="-Infinity" mnemonicParsing="false" onAction="#onOpenDataFolder" text="Apri cartella" />
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+               </children>
+            </VBox>
+         </content>
+      </ScrollPane>
+   </center>
+   <bottom>
+      <HBox alignment="CENTER_RIGHT" styleClass="dialog-footer">
+         <children>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button defaultButton="true" mnemonicParsing="false" onAction="#onClose" styleClass="accent" text="Fatto" />
+         </children>
+      </HBox>
+   </bottom>
+</BorderPane>

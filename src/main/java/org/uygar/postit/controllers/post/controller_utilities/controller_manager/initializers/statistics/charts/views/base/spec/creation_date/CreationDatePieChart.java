@@ -7,6 +7,8 @@ import org.uygar.postit.controllers.post.controller_utilities.controller_manager
 import org.uygar.postit.data.structures.PostItContainer;
 
 import java.time.Month;
+import java.time.format.TextStyle;
+import java.util.Locale;
 import java.util.Map;
 
 public class CreationDatePieChart extends PiePostChart {
@@ -27,7 +29,7 @@ public class CreationDatePieChart extends PiePostChart {
 
         Map<String, Integer> creationDateMonthValues = postStatisticalData.getCreationDateMonthsAndValues();
         for (String keyEntry : creationDateMonthValues.keySet())
-            list.add(new PieChart.Data(keyEntry, creationDateMonthValues.get(keyEntry)));
+            list.add(new PieChart.Data(Month.valueOf(keyEntry).getDisplayName(TextStyle.FULL, Locale.ITALIAN), creationDateMonthValues.get(keyEntry)));
 
         return list;
     }

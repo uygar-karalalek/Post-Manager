@@ -1,0 +1,34 @@
+/* Palette: Blu */
+.root {
+    -pm-bg: #e9f0fa;
+    -pm-surface: #ffffff;
+    -pm-surface-alt: #f3f7fd;
+    -pm-hover: #e0e9f7;
+    -pm-border: #cbd8ec;
+    -pm-border-strong: #a9bedd;
+    -pm-text: #13243d;
+    -pm-text-muted: #56688a;
+    -pm-accent: #1c64d1;
+    -pm-accent-hover: #1552ad;
+    -pm-accent-soft: #d8e6fb;
+    -pm-on-accent: #ffffff;
+    -pm-danger: #cc3d4a;
+    -pm-danger-soft: #fbe5e8;
+    -pm-warning: #c06a12;
+    -pm-warning-soft: #fcecd8;
+    -pm-success: #1f8a5a;
+    -pm-success-soft: #dcf2e7;
+    -pm-titlebar: #16427f;
+    -pm-titlebar-text: #eaf1fc;
+    -pm-board: #dde7f5;
+    -pm-shadow: rgba(16, 42, 84, 0.18);
+
+    -fx-base: #f3f7fd;
+    -fx-background: -pm-bg;
+    -fx-control-inner-background: -pm-surface;
+    -fx-accent: -pm-accent;
+    -fx-focus-color: -pm-accent;
+    -fx-faint-focus-color: #1c64d122;
+    -fx-selection-bar: -pm-accent;
+    -fx-selection-bar-non-focused: #bccde6;
+}

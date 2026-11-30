@@ -1,0 +1,214 @@
+/* Post-it editor: a transparent window shaped like the note, everything is on the paper */
+
+.postit-editor, .postit-editor.root {
+    -fx-background-color: transparent;
+}
+
+#postItShape {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 20, 0, 0, 6);
+}
+
+/* A file dragged over the note */
+#noteStack:drag-over #postItShape {
+    -fx-stroke: rgba(0, 0, 0, 0.55);
+    -fx-stroke-width: 3;
+    -fx-stroke-dash-array: 10 6;
+}
+
+.postit-editor #titoloField {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent rgba(0, 0, 0, 0.22) transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
+    -fx-font-size: 19px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-padding: 2 4 6 4;
+}
+
+.postit-editor .text-area {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-font-size: 14px;
+}
+
+.postit-editor .text-area .content,
+.postit-editor .text-area .scroll-pane,
+.postit-editor .text-area .viewport {
+    -fx-background-color: transparent;
+}
+
+/* ---------------------------------------------------------------- color swatches */
+
+#colorsContainer {
+    -fx-spacing: 4;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.color {
+    -fx-stroke: rgba(0, 0, 0, 0.28);
+    -fx-stroke-width: 1;
+    -fx-arc-width: 16;
+    -fx-arc-height: 16;
+    -fx-cursor: hand;
+}
+
+.color:hover {
+    -fx-stroke: rgba(0, 0, 0, 0.6);
+}
+
+.color:selected {
+    -fx-stroke: #1d2127;
+    -fx-stroke-width: 2.5;
+}
+
+/* ---------------------------------------------------------------- properties */
+
+.note-properties {
+    -fx-background-color: rgba(255, 255, 255, 0.28);
+    -fx-background-radius: 10;
+    -fx-padding: 8 10 8 10;
+}
+
+.note-label {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.note-properties .text-field, .note-properties .date-picker, .note-properties .combo-box-base, .note-properties .spinner {
+    -fx-background-color: rgba(255, 255, 255, 0.72);
+    -fx-border-color: rgba(0, 0, 0, 0.16);
+    -fx-text-fill: #1d2127;
+    -fx-prompt-text-fill: #5f6570;
+    -fx-font-size: 12px;
+}
+
+.note-properties .spinner > .text-field, .note-properties .date-picker > .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: #1d2127;
+    -fx-padding: 4 6 4 8;
+}
+
+.note-properties .combo-box .list-cell {
+    -fx-text-fill: #1d2127;
+    -fx-padding: 4 6 4 8;
+}
+
+#orarioField {
+    -fx-alignment: center;
+    -fx-pref-width: 40;
+    -fx-padding: 4 2 4 2;
+}
+
+/* ---------------------------------------------------------------- attachments */
+
+.attachment-chip {
+    -fx-background-color: rgba(255, 255, 255, 0.72);
+    -fx-background-radius: 14;
+    -fx-border-color: rgba(0, 0, 0, 0.16);
+    -fx-border-radius: 14;
+    -fx-padding: 2 4 2 10;
+}
+
+.attachment-chip.pending {
+    -fx-border-style: segments(4, 3);
+}
+
+.attachment-name {
+    -fx-text-fill: #1d2127;
+    -fx-font-size: 12px;
+    -fx-cursor: hand;
+}
+
+.attachment-name:hover {
+    -fx-underline: true;
+}
+
+.attachment-remove {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: #5f6570;
+    -fx-font-size: 10px;
+    -fx-padding: 2 5 2 5;
+    -fx-background-radius: 10;
+}
+
+.attachment-remove:hover {
+    -fx-background-color: rgba(210, 69, 69, 0.25);
+    -fx-text-fill: #a32020;
+}
+
+/* ---------------------------------------------------------------- buttons */
+
+.note-button {
+    -fx-background-color: rgba(255, 255, 255, 0.55);
+    -fx-border-color: rgba(0, 0, 0, 0.18);
+    -fx-text-fill: #1d2127;
+    -fx-padding: 5 12 5 12;
+}
+
+.note-button:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.85);
+}
+
+.note-small {
+    -fx-font-size: 12px;
+    -fx-padding: 3 10 3 10;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+}
+
+.note-save {
+    -fx-background-color: #1d2127;
+    -fx-border-color: #1d2127;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.note-save:hover {
+    -fx-background-color: #3a3f47;
+}
+
+.note-hint {
+    -fx-font-size: 11px;
+}
+
+#removeBtn {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-graphic: url('../images/trash.png');
+    -fx-padding: 5;
+}
+
+#removeBtn:hover {
+    -fx-background-color: rgba(210, 69, 69, 0.3);
+}
+
+#removeBtn:disabled {
+    -fx-opacity: 0;
+}
+
+/* ---------------------------------------------------------------- links */
+
+.link-chip {
+    -fx-background-color: rgba(255, 255, 255, 0.72);
+    -fx-background-radius: 14;
+    -fx-border-color: rgba(0, 0, 0, 0.16);
+    -fx-border-radius: 14;
+    -fx-padding: 3 10 3 4;
+}
+
+.link-chip.pending {
+    -fx-border-style: segments(4, 3);
+}
+
+.link-chip:hover {
+    -fx-background-color: white;
+}
+
+.link-chip-name {
+    -fx-text-fill: #1d2127;
+    -fx-font-size: 12px;
+}

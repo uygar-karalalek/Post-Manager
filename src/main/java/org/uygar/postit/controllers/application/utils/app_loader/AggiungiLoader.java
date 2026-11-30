@@ -27,7 +27,10 @@ public class AggiungiLoader extends WindowLoader<AppController, AggiungiControll
 
     private void initAndShowStage() {
         Stage stage = windowInitializer.initializeApplicationWindowAndGet
-                (WindowDimensions.ADD_WINDOW_DIMENSION, Modality.APPLICATION_MODAL, childController.add, false);
+                (WindowDimensions.ADD_WINDOW_DIMENSION, Modality.APPLICATION_MODAL, childController.add, true);
+        // It can grow, not shrink below its fields
+        stage.setMinWidth(WindowDimensions.ADD_WINDOW_DIMENSION.getWidth());
+        stage.setMinHeight(WindowDimensions.ADD_WINDOW_DIMENSION.getHeight());
         parentController.setHidingStageEventAndShowAndWait(stage, null);
     }
 
@@ -38,8 +41,7 @@ public class AggiungiLoader extends WindowLoader<AppController, AggiungiControll
     }
 
     private void addMainStyles() {
-        parentController.styleManager.bindStyleSheetWithControllerName("app", "main", childController.add);
-        parentController.styleManager.bindStyleSheetWithControllerName("add", "main", childController.add);
+        parentController.styleManager.bindStyleSheetWithControllerName("add", childController.add);
     }
 
 }

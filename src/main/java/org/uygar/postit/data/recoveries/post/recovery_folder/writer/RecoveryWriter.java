@@ -6,7 +6,18 @@ import org.uygar.postit.data.structures.PostItContainerOrganizer;
 import org.uygar.postit.post.Post;
 import org.uygar.postit.post.PostIt;
 
+import org.uygar.postit.post.attachments.Attachment;
+import org.uygar.postit.post.attachments.AttachmentStore;
+import org.uygar.postit.post.attachments.ContentStore;
+import org.uygar.postit.post.attachments.WebLink;
+
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.sql.Timestamp;
@@ -14,6 +25,10 @@ import java.time.Instant;
 import java.util.stream.Stream;
 
 public class RecoveryWriter extends RecoveryFolder {
+
+    public static final String ATTACHMENTS_SUFFIX = "_allegati";
+    public static final String DOCUMENT_SUFFIX = "_documento.html";
+    public static final String LINKS_SUFFIX = "_link.txt";
 
     private final Post post;
     private final PostItContainerOrganizer postIts;
@@ -85,13 +100,44 @@ public class RecoveryWriter extends RecoveryFolder {
         FileOutputStream fio = new FileOutputStream(postItFile);
         writeNewLine(fio, postIt.getTitolo());
         writeNewLine(fio, postIt.getDataCreazione().toString());
-        writeNewLine(fio, postIt.getTesto());
+        // One field per line: the line breaks of the text are escaped
+        writeNewLine(fio, escape(postIt.getTesto()));
         writeNewLine(fio, postIt.getDataScadenza().toString());
         writeNewLine(fio, Integer.toString(postIt.getPriority()));
         writeNewLine(fio, Boolean.toString(postIt.isFatto()));
         writeNewLine(fio, postIt.getColore().toString());
         fio.flush();
         fio.close();
+        writeAttachments(postIt, postItFile);
+        writeDocumentAndLinks(postIt, postItFile);
+    }
+
+    // postit_N_documento.html and postit_N_link.txt (one "url<TAB>name" per line)
+    private void writeDocumentAndLinks(PostIt postIt, File postItFile) throws IOException {
+        String base = postItFile.getName().replace(".txt", "");
+        String creationDate = postIt.getDataCreazione().toString();
+        String document = ContentStore.loadDocument(postIts.getDataMiner(), creationDate);
+        if (!document.isBlank())
+            Files.writeString(Paths.get(recoveryDir, base + DOCUMENT_SUFFIX), document, StandardCharsets.UTF_8);
+        List<WebLink> links = ContentStore.listLinks(postIts.getDataMiner(), creationDate);
+        if (!links.isEmpty()) {
+            StringBuilder lines = new StringBuilder();
+            for (WebLink link : links)
+                lines.append(link.getUrl()).append('\t').append(link.getTitle() == null ? "" : link.getTitle()).append('\n');
+            Files.writeString(Paths.get(recoveryDir, base + LINKS_SUFFIX), lines.toString(), StandardCharsets.UTF_8);
+        }
+    }
+
+    // The attached files of postit_N.txt are copied in the folder postit_N_allegati
+    private void writeAttachments(PostIt postIt, File postItFile) throws IOException {
+        List<Attachment> attachments = AttachmentStore.list(postIts.getDataMiner(), postIt.getDataCreazione().toString());
+        if (attachments.isEmpty()) return;
+        String folderName = postItFile.getName().replace(".txt", ATTACHMENTS_SUFFIX);
+        Path folder = Paths.get(recoveryDir, folderName);
+        Files.createDirectories(folder);
+        for (Attachment attachment : attachments)
+            if (Files.exists(attachment.getPath()))
+                Files.copy(attachment.getPath(), folder.resolve(attachment.getName()), StandardCopyOption.REPLACE_EXISTING);
     }
 
     private File createPostItFile(int fileNumber) throws IOException {
@@ -100,8 +146,27 @@ public class RecoveryWriter extends RecoveryFolder {
         return file;
     }
 
+    public static String escape(String text) {
+        return text == null ? "" : text.replace("\\", "\\\\").replace("\r", "").replace("\n", "\\n");
+    }
+
+    public static String unescape(String line) {
+        if (line == null) return "";
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '\\' && i + 1 < line.length()) {
+                char next = line.charAt(++i);
+                text.append(next == 'n' ? '\n' : next);
+            } else {
+                text.append(c);
+            }
+        }
+        return text.toString();
+    }
+
     private void writeNewLine(FileOutputStream fileOutputStream, String data) throws IOException {
-        fileOutputStream.write(data.getBytes());
+        fileOutputStream.write(data.getBytes(StandardCharsets.UTF_8));
         fileOutputStream.write(System.getProperty("line.separator").getBytes());
     }
 

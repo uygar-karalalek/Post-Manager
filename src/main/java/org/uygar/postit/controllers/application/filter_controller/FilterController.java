@@ -4,7 +4,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import org.uygar.postit.controllers.BaseController;
 import org.uygar.postit.controllers.exception.WindowCoordinatesContainer;
@@ -18,7 +18,7 @@ import java.io.File;
 public class FilterController extends BaseController {
 
     @FXML
-    public GridPane filter;
+    public VBox filter;
 
     @FXML
     public CheckBox inizio, tra, contiene, finisce, ignoraMaiusc;
@@ -78,6 +78,7 @@ public class FilterController extends BaseController {
         filterPostsInPostGridViewer();
         postFilter.resetUnitContainer();
         postFilter.serialize();
+        onAnnulla();
     }
 
     private void filterPostsInPostGridViewer() {
@@ -114,8 +115,7 @@ public class FilterController extends BaseController {
     }
 
     private void serializedFilterFileDeleteIfExists() {
-        File file = new File("filter.ser");
-        file.delete();
+        PostFilter.fileOnDisk().delete();
     }
 
 

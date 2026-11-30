@@ -32,11 +32,11 @@ public class StatePieChart extends PiePostChart {
         long toDoPostIts = postStatisticalData.getNumberOfPostItBasedOnStateCondition(PostIt::isUndone);
         long expiredPostIts = postStatisticalData.getNumberOfPostItBasedOnStateCondition(PostIt::isExpiredAndTodo);
 
-        list.add(new PieChart.Data("Done", donePostIts));
-        list.add(new PieChart.Data("Todo", toDoPostIts));
+        list.add(new PieChart.Data("Fatti", donePostIts));
+        list.add(new PieChart.Data("Da fare", toDoPostIts));
 
         // If there are no expired post-its, we should not add them to the statistics
-        if (expiredPostIts > 0) list.add(new PieChart.Data("Expired", expiredPostIts));
+        if (expiredPostIts > 0) list.add(new PieChart.Data("Scaduti", expiredPostIts));
 
         return list;
     }

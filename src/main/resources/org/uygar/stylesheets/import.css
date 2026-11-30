@@ -1,0 +1,15 @@
+/* Import window */
+
+.import-list .list-cell {
+    -fx-padding: 4 6 4 6;
+}
+
+.import-item {
+    -fx-padding: 6 8 6 8;
+}
+
+.import-item-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pm-text;
+}

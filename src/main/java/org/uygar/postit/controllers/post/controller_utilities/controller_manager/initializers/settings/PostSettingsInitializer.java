@@ -1,7 +1,6 @@
 package org.uygar.postit.controllers.post.controller_utilities.controller_manager.initializers.settings;
 
-import javafx.event.ActionEvent;
-import javafx.scene.control.MenuItem;
+import javafx.util.StringConverter;
 import org.uygar.postit.controllers.post.PostController;
 import org.uygar.postit.controllers.post.controller_utilities.controller_manager.PostControllerWrapper;
 import org.uygar.postit.controllers.post.controller_utilities.controller_manager.initializers.TabInitializer;
@@ -15,27 +14,29 @@ public class PostSettingsInitializer extends PostControllerWrapper implements Ta
 
     @Override
     public void initializeTab() {
-        setInitialFields();
         initSortMenuChoice();
+        setInitialFields();
+        postController.initExportFolder();
     }
 
     private void initSortMenuChoice() {
-        for (Sort element : Sort.values()) {
-            MenuItem item = new MenuItem(element.getName());
-            postController.tipoOrdinamentoField.getItems().add(item);
-            item.setOnAction(this::onSortDecided);
-        }
-    }
+        postController.tipoOrdinamentoField.getItems().setAll(Sort.values());
+        postController.tipoOrdinamentoField.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Sort sort) {
+                return sort == null ? "" : sort.getName();
+            }
 
-    public void onSortDecided(ActionEvent event) {
-        MenuItem sort = (MenuItem) event.getTarget();
-        postController.tipoOrdinamentoField.setText(sort.getText());
+            @Override
+            public Sort fromString(String name) {
+                return Sort.getSortBasedOnName(name);
+            }
+        });
     }
 
     public void setInitialFields() {
         postController.nomePostField.setText(postController.loadedPost.getName());
-        postController.tipoOrdinamentoField.setText(postController.loadedPost.getSortType().getName());
-        postController.initOnChooseDirectoryClicked();
+        postController.tipoOrdinamentoField.setValue(postController.loadedPost.getSortType());
     }
 
 }

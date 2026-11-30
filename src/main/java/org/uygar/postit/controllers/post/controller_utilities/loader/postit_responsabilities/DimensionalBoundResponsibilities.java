@@ -1,58 +1,74 @@
 package org.uygar.postit.controllers.post.controller_utilities.loader.postit_responsabilities;
 
 import javafx.geometry.Bounds;
+import javafx.geometry.Rectangle2D;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
+import org.uygar.postit.Main;
 import org.uygar.postit.controllers.WindowDimensions;
+import org.uygar.postit.controllers.application.utils.WindowResizer;
 import org.uygar.postit.controllers.post.controller_utilities.loader.PostItCreator;
-import org.uygar.postit.post.viewers.post_it.post_it_viewer.PostItViewer;
 
 public class DimensionalBoundResponsibilities extends Responsibilities {
 
-    public static final int HORIZONTAL_INVISIBLE_BORDER = 200;
-    public static final int VERTICAL_INVISIBLE_BORDER = 50;
+    // Smaller than this, the fields of the date and the buttons no longer fit
+    private static final double MIN_WIDTH = 420, MIN_HEIGHT = 440;
+    // The size chosen by dragging the edges is kept for the next post-it
+    private static final String WIDTH = "postit_editor_width", HEIGHT = "postit_editor_height";
+    // The transparent margin around the paper is the grip to resize it
+    private static final double RESIZE_BORDER = 14;
 
     public DimensionalBoundResponsibilities(PostItCreator postItCreator) {
         super(postItCreator);
     }
 
     public void initStageBounds(Stage stage) {
-        setInitialBoundsToPostItStage(stage);
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+        double minWidth = Math.min(MIN_WIDTH, screen.getWidth()), minHeight = Math.min(MIN_HEIGHT, screen.getHeight());
+        double width = clamp(savedSize(WIDTH, WindowDimensions.POST_IT_WINDOW_DIMENSION.getWidth()), minWidth, screen.getWidth());
+        double height = clamp(savedSize(HEIGHT, WindowDimensions.POST_IT_WINDOW_DIMENSION.getHeight()), minHeight, screen.getHeight());
+        stage.setMinWidth(minWidth);
+        stage.setMinHeight(minHeight);
+        stage.setWidth(width);
+        stage.setHeight(height);
+        setInitialBoundsToPostItStage(stage, width, height);
+        WindowResizer.install(stage, RESIZE_BORDER);
+        stage.setOnHiding(e -> storeSize(stage));
     }
 
-    private void setInitialBoundsToPostItStage(Stage postItStage) {
-        if (postItCreator.getPostItViewer() == null) return;
-        Bounds position = postItCreator.getPostItViewer().localToScreen(postItCreator.getPostItGridViewer().getBoundsInLocal());
+    // The editor opens right over the note that was clicked, always fully on screen
+    private void setInitialBoundsToPostItStage(Stage postItStage, double width, double height) {
+        Bounds note = postItCreator.getPostItViewer() == null ? null
+                : postItCreator.getPostItViewer().localToScreen(postItCreator.getPostItViewer().getBoundsInLocal());
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
 
-        double yPosition = getYPosition(position);
-        postItStage.setX(position.getMinX() - HORIZONTAL_INVISIBLE_BORDER);
-        postItStage.setY(yPosition);
+        double x, y;
+        if (note != null) {
+            x = note.getMinX() + note.getWidth() / 2 - width / 2;
+            y = note.getMinY() + note.getHeight() / 2 - height / 2;
+        } else {
+            // A new post-it: it was centered for the default size, keep the same center
+            x = postItStage.getX() + (WindowDimensions.POST_IT_WINDOW_DIMENSION.getWidth() - width) / 2;
+            y = postItStage.getY() + (WindowDimensions.POST_IT_WINDOW_DIMENSION.getHeight() - height) / 2;
+        }
+        postItStage.setX(Math.max(screen.getMinX(), Math.min(x, screen.getMaxX() - width)));
+        postItStage.setY(Math.max(screen.getMinY(), Math.min(y, screen.getMaxY() - height)));
     }
 
-    private double getYPosition(Bounds position) {
-        if (isNotCompletelyVisible(position)) return getPostItExternalYPosition();
-        return getPostItInternalYPosition(position);
+    private static double savedSize(String key, double orValue) {
+        return Main.current().map(main -> main.getApplicationProperties().getDoublePropertyOr(key, orValue)).orElse(orValue);
     }
 
-    private boolean isNotCompletelyVisible(Bounds position) {
-        double postItY = position.getMinY() + PostItViewer.POST_IT_SIZE;
-        return postItY > getStageMaxY();
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(value, max));
     }
 
-    private double getPostItInternalYPosition(Bounds position) {
-        return position.getMinY() - VERTICAL_INVISIBLE_BORDER;
-    }
-
-    // This is the one of the post-it that lies BELOW the layout!!!
-    // So it is not completely shown by the scroll layout as view!
-    private double getPostItExternalYPosition() {
-        return getStageMaxY() - WindowDimensions.POST_IT_WINDOW_DIMENSION.getHeight() - VERTICAL_INVISIBLE_BORDER;
-    }
-
-    private double getStageMaxY() {
-        double stageY = postItCreator.getPostItGridViewer().getScene().getWindow().getY();
-        double stageHeight = postItCreator.getPostItGridViewer().getScene().getWindow().getHeight();
-        return stageY + stageHeight;
+    private static void storeSize(Stage stage) {
+        Main.current().ifPresent(main -> {
+            main.getApplicationProperties().putProperty(WIDTH, Double.toString(stage.getWidth()));
+            main.getApplicationProperties().putProperty(HEIGHT, Double.toString(stage.getHeight()));
+            main.getApplicationProperties().storeProperties();
+        });
     }
 
 }

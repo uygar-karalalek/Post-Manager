@@ -1,11 +1,13 @@
 package org.uygar.postit.controllers.application.add_controller;
 
-import javafx.event.ActionEvent;
+import javafx.beans.binding.Bindings;
+import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
+import javafx.util.StringConverter;
 import org.uygar.postit.controllers.BaseController;
 import org.uygar.postit.controllers.exception.WindowCoordinatesContainer;
 import org.uygar.postit.controllers.exception.WrongFieldsException;
@@ -33,7 +35,12 @@ public class AggiungiController extends BaseController implements Initializable 
     Button btnOk, btnAnnulla;
 
     @FXML
-    SplitMenuButton sortType;
+    ComboBox<Sort> sortType;
+
+    @FXML
+    Label nameCounter;
+
+    public static final int MAX_NAME_LENGTH = 18;
 
     DataMiner dataMiner = new DataMiner();
 
@@ -45,39 +52,45 @@ public class AggiungiController extends BaseController implements Initializable 
     }
 
     private void initSortChoice() {
-        for (Sort element : Sort.values()) {
-            MenuItem item = new MenuItem(element.getName());
-            sortType.getItems().add(item);
-            item.setOnAction(this::onSortDecided);
-        }
-    }
+        sortType.getItems().setAll(Sort.values());
+        sortType.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Sort sort) {
+                return sort == null ? "" : sort.getName();
+            }
 
-    public void onSortDecided(ActionEvent event) {
-        MenuItem sort = (MenuItem) event.getTarget();
-        this.sortType.setText(sort.getText());
+            @Override
+            public Sort fromString(String name) {
+                return Sort.getSortBasedOnName(name);
+            }
+        });
+        sortType.setValue(Sort.DATE_AND_UNDONE);
+
+        nameCounter.textProperty().bind(Bindings.createStringBinding(() ->
+                nomePostField.getLength() + " / " + MAX_NAME_LENGTH + " caratteri", nomePostField.textProperty()));
+        nomePostField.textProperty().addListener((obs, oldText, text) ->
+                nameCounter.pseudoClassStateChanged(PseudoClass.getPseudoClass("error"), text.trim().length() > MAX_NAME_LENGTH));
     }
 
     @FXML
     public void onOk() throws WrongFieldsException {
         String name = nomePostField.getText();
-        Sort sortingType = Sort.getSortBasedOnName(this.sortType.getText());
+        Sort sortingType = this.sortType.getValue();
 
         Post post = new Post(null, name, LocalDateTime.now(), sortingType);
 
         Window currentWindow = this.add.getScene().getWindow();
         WindowCoordinatesContainer coordinates = new WindowCoordinatesContainer(currentWindow);
 
-        boolean fieldsNotValid = areFieldsValid(name, sortingType);
-        throwWrongFieldExceptionIf(fieldsNotValid, "Hai sbagliato ad inserire i campi!", coordinates);
+        throwWrongFieldExceptionIf(name.isBlank(), "Dai un nome al post.", coordinates);
+        throwWrongFieldExceptionIf(name.trim().length() > MAX_NAME_LENGTH,
+                "Il nome può avere al massimo " + MAX_NAME_LENGTH + " caratteri.", coordinates);
+        throwWrongFieldExceptionIf(sortingType == null, "Scegli come ordinare i post-it.", coordinates);
 
         boolean notCreatedCorrectly = !(tryCreateNewPostOnDB(dataMiner, post));
-        throwWrongFieldExceptionIf(notCreatedCorrectly, "Il post esiste già!", coordinates);
+        throwWrongFieldExceptionIf(notCreatedCorrectly, "Esiste già un post chiamato \"" + name.trim() + "\".", coordinates);
 
-        addPostToViewAndUpdate(new Post(getLastCreatedPostId(dataMiner), name));
-    }
-
-    private boolean areFieldsValid(String name, Sort sortingType) {
-        return name.isBlank()  || name.trim().length() > 18 || sortingType == null;
+        addPostToViewAndUpdate(new Post(getLastCreatedPostId(dataMiner), name.trim(), post.getCreationDate(), sortingType));
     }
 
     private void addPostToViewAndUpdate(Post post) {

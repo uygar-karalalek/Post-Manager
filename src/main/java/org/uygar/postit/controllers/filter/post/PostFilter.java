@@ -1,5 +1,7 @@
 package org.uygar.postit.controllers.filter.post;
 
+import org.uygar.postit.system.AppPaths;
+
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.TextField;
 import org.uygar.postit.controllers.application.filter_controller.FilterController;
@@ -121,7 +123,7 @@ public class PostFilter extends GeneralFilter<FilterController, Post> implements
 
     @Override
     public void serialize() {
-        File file = new File("filter.ser");
+        File file = fileOnDisk();
         if (file.exists())
             file.delete();
         try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(file))) {
@@ -133,7 +135,7 @@ public class PostFilter extends GeneralFilter<FilterController, Post> implements
 
     @Override
     public Filter<Post> deserialize() {
-        File file = new File("filter.ser");
+        File file = fileOnDisk();
         if (!file.exists())
             return null;
         PostFilter filterObject = null;
@@ -143,6 +145,11 @@ public class PostFilter extends GeneralFilter<FilterController, Post> implements
             e.printStackTrace();
         }
         return filterObject;
+    }
+
+    /** The filter of the main window, saved in the user configuration folder. */
+    public static File fileOnDisk() {
+        return AppPaths.configDir().resolve("filter.ser").toFile();
     }
 
 }

@@ -12,6 +12,7 @@ import org.uygar.postit.post.Post;
 import org.uygar.postit.post.PostIt;
 import org.uygar.postit.post.viewers.post_it.PostItGridViewer;
 import org.uygar.postit.post.viewers.post_it.post_it_viewer.PostItViewer;
+import org.uygar.postit.system.ThemeRegistry;
 
 import java.util.Optional;
 
@@ -26,10 +27,15 @@ public class PostItCreator extends WindowLoader<PostController, PostItController
         this.postItGridViewer = postItGrid;
         this.postItResponsibilities = new PostItResponsibilities(this);
 
-        this.initLoadingStageBasedOnFatherPost(this.postItGridViewer.getPostItOrganizer().getFatherPost());
+        // The window that shows the board (the main window, where posts are embedded)
+        if (postItGrid.getScene() != null && postItGrid.getScene().getWindow() instanceof Stage)
+            super.parentStage = (Stage) postItGrid.getScene().getWindow();
+        else
+            this.initLoadingStageBasedOnFatherPost(this.postItGridViewer.getPostItOrganizer().getFatherPost());
         super.setWindowInitializerByStage(this.parentStage);
 
         this.childController = (PostItController) FXLoader.getLoadedController("postit", "post");
+        ThemeRegistry.apply(this.childController.postIt, "postit");
         PostIt loadingPostIt = postItViewer == null ? null : this.postItViewer.getPostIt();
 
         this.childController.init(Optional.ofNullable(loadingPostIt), this.postItGridViewer);

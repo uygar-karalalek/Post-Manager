@@ -1,0 +1,57 @@
+/* Alerts and dialogs */
+
+.dialog-pane {
+    -fx-background-color: -pm-surface;
+    -fx-padding: 0;
+}
+
+.dialog-pane > .header-panel {
+    -fx-background-color: -pm-surface;
+    -fx-padding: 18 20 6 20;
+}
+
+.dialog-pane > .header-panel .label {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pm-text;
+}
+
+.dialog-pane > .content {
+    -fx-padding: 8 20 16 20;
+}
+
+.dialog-pane > .content.label {
+    -fx-text-fill: -pm-text-muted;
+    -fx-line-spacing: 3;
+}
+
+.dialog-pane > .button-bar > .container {
+    -fx-padding: 12 20 16 20;
+    -fx-background-color: -pm-surface-alt;
+}
+
+.dialog-pane:header .header-panel .graphic-container {
+    -fx-padding: 0 0 0 12;
+}
+
+/* Keyboard shortcuts list (F1) */
+
+.shortcut-section {
+    -fx-font-weight: bold;
+    -fx-text-fill: -pm-text;
+    -fx-padding: 10 0 2 0;
+}
+
+.shortcut-key {
+    -fx-background-color: -pm-surface-alt;
+    -fx-border-color: -pm-border;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 1 7 1 7;
+    -fx-font-family: monospace;
+    -fx-text-fill: -pm-text;
+}
+
+.shortcut-description {
+    -fx-text-fill: -pm-text-muted;
+}

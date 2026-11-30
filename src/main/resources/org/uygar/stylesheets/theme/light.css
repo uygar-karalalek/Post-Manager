@@ -1,0 +1,34 @@
+/* Palette: Chiaro. Only colors live here, every component style is in base.css */
+.root {
+    -pm-bg: #f3f4f7;
+    -pm-surface: #ffffff;
+    -pm-surface-alt: #f6f7f9;
+    -pm-hover: #eceef2;
+    -pm-border: #dde0e6;
+    -pm-border-strong: #c5cad3;
+    -pm-text: #1d2127;
+    -pm-text-muted: #6a7280;
+    -pm-accent: #3a6ee0;
+    -pm-accent-hover: #2d5cc4;
+    -pm-accent-soft: #e3ebfc;
+    -pm-on-accent: #ffffff;
+    -pm-danger: #d24545;
+    -pm-danger-soft: #fbe7e7;
+    -pm-warning: #c9731d;
+    -pm-warning-soft: #fcefdf;
+    -pm-success: #2c9460;
+    -pm-success-soft: #e1f4ea;
+    -pm-titlebar: #e8eaee;
+    -pm-titlebar-text: #3a3f47;
+    -pm-board: #eceef2;
+    -pm-shadow: rgba(20, 24, 33, 0.14);
+
+    -fx-base: #f7f8fa;
+    -fx-background: -pm-bg;
+    -fx-control-inner-background: -pm-surface;
+    -fx-accent: -pm-accent;
+    -fx-focus-color: -pm-accent;
+    -fx-faint-focus-color: #3a6ee022;
+    -fx-selection-bar: -pm-accent;
+    -fx-selection-bar-non-focused: #cfd8ea;
+}

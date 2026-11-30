@@ -15,7 +15,7 @@ public class PostLoader extends WindowLoader<AppController, PostController> {
     public PostLoader(AppController controller, Post post) {
         super(controller, ControllerType.APPLICATION);
         this.childController = (PostController) FXLoader.getLoadedController("post", "post");
-        this.childController.init(post, controller.dataMiner, WindowDimensions.POST_WINDOW_DIMENSION);
+        this.childController.init(post, controller.dataMiner, WindowDimensions.POST_WINDOW_MIN_DIMENSION);
     }
 
     @Override
@@ -27,13 +27,13 @@ public class PostLoader extends WindowLoader<AppController, PostController> {
 
     private Stage getPostStage() {
         Stage postFrame = windowInitializer
-                .initializeApplicationWindowAndGet(WindowDimensions.POST_WINDOW_DIMENSION, Modality.WINDOW_MODAL, childController.post, true);
+                .initializeApplicationWindowAndGet(WindowDimensions.POST_WINDOW_DIMENSION, Modality.NONE, childController.post, true);
         postFrame.setOnHidden(windowEvent -> {
             parentController.postGrid.noPostSelected();
             parentController.postGrid.enablePostApplicationButton(childController.loadedPost);
         });
 
-        parentController.styleManager.bindStyleSheetWithControllerName("post", "post", childController.post);
+        parentController.styleManager.bindStyleSheetWithControllerName("post", childController.post);
         childController.postTabManager.setMinSizeListenerByDimensionOfStage(postFrame);
         postFrame.setResizable(true);
 

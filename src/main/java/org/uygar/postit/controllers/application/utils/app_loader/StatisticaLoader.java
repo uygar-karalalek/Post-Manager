@@ -25,7 +25,7 @@ public class StatisticaLoader extends WindowLoader<AppController, StatisticaCont
     private void init() {
         initDisableBinding();
         initStatisticaController();
-        parentController.styleManager.bindStyleSheetWithControllerName("statistica", "main", childController.statistica);
+        parentController.styleManager.bindStyleSheetWithControllerName("statistica", childController.statistica);
         showStage(getWindow());
     }
 
@@ -42,7 +42,7 @@ public class StatisticaLoader extends WindowLoader<AppController, StatisticaCont
 
     private Stage getWindow() {
         return windowInitializer.initializeApplicationWindowAndGet
-                (WindowDimensions.STATISTICA_WINDOW_DIMENSION, Modality.WINDOW_MODAL, childController.statistica, true);
+                (WindowDimensions.STATISTICA_WINDOW_DIMENSION, Modality.NONE, childController.statistica, true);
     }
 
     private void initDisableBinding() {

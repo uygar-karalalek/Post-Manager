@@ -9,6 +9,8 @@ import org.uygar.postit.data.structures.PostItContainer;
 import org.uygar.postit.post.PostIt;
 
 import java.time.Month;
+import java.time.format.TextStyle;
+import java.util.Locale;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -16,7 +18,7 @@ import java.util.function.Predicate;
 public class PriorityBarChart extends HorizontalPostBarChart {
 
     public PriorityBarChart(PostItContainer container) {
-        super("priority average", "month", container);
+        super("Priorità media", "Mese", container);
     }
 
     @Override
@@ -34,7 +36,7 @@ public class PriorityBarChart extends HorizontalPostBarChart {
             int sumOfPostItPriority = postStatisticalData.getSumOfPostField(PostIt::getPriority);
             double avgPriorityOnThatMonth = sumOfPostItPriority * 1.0 / numberOfThatMonthPostIt;
 
-            data.add(new XYChart.Data<>(avgPriorityOnThatMonth, keyEntry));
+            data.add(new XYChart.Data<>(avgPriorityOnThatMonth, Month.valueOf(keyEntry).getDisplayName(TextStyle.SHORT, Locale.ITALIAN)));
         });
 
         return FXCollections.singletonObservableList(new XYChart.Series<>(data));

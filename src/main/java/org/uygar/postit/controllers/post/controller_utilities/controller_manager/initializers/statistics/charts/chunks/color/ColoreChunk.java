@@ -11,7 +11,7 @@ import java.util.List;
 public class ColoreChunk extends StatisticsChunkPane {
 
     public ColoreChunk(Pane parentPane, PostItContainer postItContainer) {
-        super("Colors", List.of(new ColorPieChart(postItContainer)), parentPane, postItContainer);
+        super("Colori", List.of(new ColorPieChart(postItContainer)), parentPane, postItContainer);
     }
 
 }

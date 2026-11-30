@@ -13,7 +13,7 @@ import java.util.List;
 public class StateBarChart extends HorizontalPostBarChart {
 
     public StateBarChart(PostItContainer container) {
-        super("State", "Recurrence", container);
+        super("Numero di post-it", "Stato", container);
     }
 
     @Override
@@ -24,11 +24,11 @@ public class StateBarChart extends HorizontalPostBarChart {
         long numberOfUnDonePostIts = postStatisticalData.getNumberOfPostItBasedOnStateCondition(PostIt::isUndone);
         long numberOfExpiredPostIts = postStatisticalData.getNumberOfPostItBasedOnStateCondition(PostIt::isExpiredAndTodo);
 
-        data.add(new XYChart.Data<>(numberOfDonePostIts, "Done"));
-        data.add(new XYChart.Data<>(numberOfUnDonePostIts, "Todo"));
+        data.add(new XYChart.Data<>(numberOfDonePostIts, "Fatti"));
+        data.add(new XYChart.Data<>(numberOfUnDonePostIts, "Da fare"));
 
         // If we have no expired post-its, then the chart does not show the expired post-its
-        if (numberOfExpiredPostIts > 0) data.add(new XYChart.Data<>(numberOfExpiredPostIts, "Expired"));
+        if (numberOfExpiredPostIts > 0) data.add(new XYChart.Data<>(numberOfExpiredPostIts, "Scaduti"));
 
         XYChart.Series<Number, String> statesData = new XYChart.Series<>();
         statesData.getData().addAll(data);

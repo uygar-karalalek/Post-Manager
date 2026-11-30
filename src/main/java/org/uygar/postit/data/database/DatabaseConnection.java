@@ -18,6 +18,11 @@ public class DatabaseConnection {
     private void initConnection(String databasePath) {
         try {
             this.connection = DriverManager.getConnection(databasePath);
+            // Windows and background services (reminders, connected services) share the database:
+            // wait for a moment instead of failing when another connection is writing
+            try (java.sql.Statement statement = this.connection.createStatement()) {
+                statement.execute("PRAGMA busy_timeout = 8000");
+            }
         } catch (SQLException e) {
             e.printStackTrace();
         }

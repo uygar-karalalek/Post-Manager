@@ -8,13 +8,17 @@ import javafx.scene.chart.PieChart;
 public class PostStatisticsViewManager {
 
     public static void buildChart(PieChart pieChart, PostStatistics postStatistics) {
-        pieChart.setTitle("Statistiche");
         pieChart.setData(getData(postStatistics));
         bindChartData(pieChart, postStatistics);
     }
 
+    // The slices are updated in place: replacing them would make JavaFX
+    // assign new colors, so the legend would not match the chart any more
     private static void bindChartData(PieChart pieChart, PostStatistics postStatistics) {
-        ChangeListener<? super Number> change = (obs, oldVal, newVal) -> pieChart.setData(getData(postStatistics));
+        ChangeListener<? super Number> change = (obs, oldVal, newVal) -> {
+            pieChart.getData().get(0).setPieValue(postStatistics.numOfDonePercentageProperty().get());
+            pieChart.getData().get(1).setPieValue(postStatistics.numOfUndonePercentageProperty().get());
+        };
         postStatistics.numOfDonePercentageProperty().addListener(change);
         postStatistics.numOfUndonePercentageProperty().addListener(change);
     }

@@ -6,119 +6,209 @@
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuBar?>
 <?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.RadioMenuItem?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.SeparatorMenuItem?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.input.KeyCodeCombination?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Text?>
 
-<BorderPane fx:id="application" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="544.0" prefWidth="850.0" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.uygar.postit.controllers.application.app_controller.AppController">
-   <center>
-      <SplitPane dividerPositions="0.638771186440678" prefHeight="524.0" prefWidth="796.0" BorderPane.alignment="CENTER">
-         <items>
-            <VBox id="vbox" alignment="TOP_CENTER" maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308" prefHeight="0.0" prefWidth="258.0" spacing="20.0">
-               <children>
-                  <Text id="title" fx:id="title" strokeType="OUTSIDE" strokeWidth="0.0" text="I tuoi post" wrappingWidth="374.79296875" />
-                  <HBox id="searchBox" alignment="CENTER" maxWidth="1.7976931348623157E308" prefHeight="52.0" prefWidth="456.0">
-                     <children>
-                        <Label id="srcLabel" prefHeight="32.0" prefWidth="151.0" text="Cerca un post">
-                           <padding>
-                              <Insets left="10.0" />
-                           </padding></Label>
-                        <TextField fx:id="searchField" maxWidth="400.0" prefHeight="32.0" prefWidth="266.0" HBox.hgrow="ALWAYS">
-                           <HBox.margin>
-                              <Insets right="10.0" />
-                           </HBox.margin></TextField>
-                     </children>
-                     <padding>
-                        <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
-                     </padding>
-                     <VBox.margin>
-                        <Insets left="30.0" right="40.0" />
-                     </VBox.margin>
-                  </HBox>
-                  <ScrollPane fx:id="scrollPane" fitToHeight="true" fitToWidth="true" prefHeight="372.0" prefWidth="522.0">
-                  </ScrollPane>
-               </children>
-               <padding>
-                  <Insets bottom="10.0" left="10.0" right="10.0" top="20.0" />
-               </padding>
-            </VBox>
-            <VBox id="vbox" alignment="TOP_CENTER" maxHeight="1.7976931348623157E308" maxWidth="300.0" prefHeight="492.0" prefWidth="219.0" spacing="20.0">
-               <children>
-                  <VBox id="modificaBox" fx:id="pannelloModifica" alignment="TOP_CENTER" maxHeight="400.0" prefHeight="344.0" prefWidth="283.0" spacing="10.0" VBox.vgrow="ALWAYS">
-                     <children>
-                        <Text id="modifica" strokeType="OUTSIDE" strokeWidth="0.0" text="Modifica" textAlignment="CENTER" wrappingWidth="197.79296875" VBox.vgrow="ALWAYS" />
-                        <Button fx:id="addButton" alignment="CENTER" mnemonicParsing="false" onAction="#onAggiungiPostClicked" prefWidth="200.0" text="Aggiungi" VBox.vgrow="ALWAYS">
-                           <VBox.margin>
-                              <Insets top="20.0" />
-                           </VBox.margin>
-                        </Button>
-                        <Button fx:id="importButton" alignment="CENTER" mnemonicParsing="false" onMouseClicked="#onImport" prefWidth="200.0" text="Import" VBox.vgrow="ALWAYS" />
-                        <Button fx:id="filterButton" alignment="CENTER" mnemonicParsing="false" onAction="#onOpenFilterClicked" prefWidth="200.0" text="Filtra" VBox.vgrow="ALWAYS" />
-                        <Button fx:id="statisticaBtn" alignment="CENTER" mnemonicParsing="false" onAction="#onOpenStatisticaClicked" prefWidth="200.0" text="Statistiche" VBox.vgrow="ALWAYS" />
-                        <Button id="btnEsci" fx:id="esciBtn" alignment="CENTER" mnemonicParsing="false" onAction="#onExitClicked" prefWidth="200.0" text="Esci" VBox.vgrow="ALWAYS" />
-                     </children>
-                     <padding>
-                        <Insets bottom="10.0" left="10.0" right="10.0" top="20.0" />
-                     </padding>
-                     <VBox.margin>
-                        <Insets bottom="20.0" top="40.0" />
-                     </VBox.margin>
-                  </VBox>
-               </children>
-               <padding>
-                  <Insets left="10.0" right="10.0" top="120.0" />
-               </padding>
-            </VBox>
-         </items>
-      </SplitPane>
-   </center>
+<BorderPane fx:id="application" prefHeight="600.0" prefWidth="960.0" styleClass="window-root" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.uygar.postit.controllers.application.app_controller.AppController">
    <top>
-      <HBox prefHeight="30.0" BorderPane.alignment="CENTER">
+      <VBox>
          <children>
-            <MenuBar id="menuBar" fx:id="menuBar" onMouseDragged="#onMouseDragged" onMousePressed="#onMousePressed" prefHeight="30.0" prefWidth="4000.0">
+            <HBox fx:id="titleBar" alignment="CENTER_LEFT" onMouseClicked="#onTitleBarClicked" onMouseDragged="#onMouseDragged" onMousePressed="#onMousePressed" spacing="10.0" styleClass="title-bar">
+               <children>
+                  <ImageView fitHeight="18.0" fitWidth="18.0" pickOnBounds="true" preserveRatio="true">
+                     <image>
+                        <Image url="@../../images/app_icon_32.png" />
+                     </image>
+                  </ImageView>
+                  <Label styleClass="title-bar-text" text="Post Manager" />
+                  <Region HBox.hgrow="ALWAYS" />
+                  <Button fx:id="minimizeBtn" focusTraversable="false" mnemonicParsing="false" onAction="#onMinimize" styleClass="window-button" text="—" />
+                  <Button fx:id="maximizeBtn" focusTraversable="false" mnemonicParsing="false" onAction="#onToggleMaximize" styleClass="window-button" text="▢" />
+                  <Button fx:id="closeBtn" focusTraversable="false" mnemonicParsing="false" onAction="#onCloseWindow" styleClass="window-button, window-close" text="✕" />
+               </children>
+            </HBox>
+            <MenuBar fx:id="menuBar">
                <menus>
-                  <Menu mnemonicParsing="false" text="File">
+                  <Menu mnemonicParsing="true" text="_File">
                      <items>
-                        <MenuItem mnemonicParsing="false" text="Settings" />
-                        <MenuItem mnemonicParsing="false" onAction="#onExitClicked" text="Close" />
+                        <MenuItem mnemonicParsing="false" onAction="#onNewPostIt" text="Nuovo documento">
+                           <accelerator><KeyCodeCombination alt="UP" code="N" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onNewPostItFull" text="Nuovo documento...">
+                           <accelerator><KeyCodeCombination alt="DOWN" code="N" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onEditSelectedDocument" text="Scrivi il post-it scelto come documento">
+                           <accelerator><KeyCodeCombination alt="UP" code="D" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onOpenSelectedDocument" text="Mostra il post-it scelto come documento">
+                           <accelerator><KeyCodeCombination alt="UP" code="D" control="UP" meta="UP" shift="DOWN" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onAggiungiPostClicked" text="Nuovo post...">
+                           <accelerator><KeyCodeCombination alt="UP" code="N" control="UP" meta="UP" shift="DOWN" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <SeparatorMenuItem />
+                        <MenuItem mnemonicParsing="false" onAction="#onImport" text="Importa post...">
+                           <accelerator><KeyCodeCombination alt="UP" code="I" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onExportAll" text="Esporta tutti i post...">
+                           <accelerator><KeyCodeCombination alt="UP" code="E" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <SeparatorMenuItem />
+                        <MenuItem mnemonicParsing="false" onAction="#onConnectPhone" text="Collega il telefono..." />
+                        <MenuItem mnemonicParsing="false" onAction="#onSettings" text="Impostazioni...">
+                           <accelerator><KeyCodeCombination alt="UP" code="COMMA" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <SeparatorMenuItem />
+                        <MenuItem mnemonicParsing="false" onAction="#onCloseWindow" text="Chiudi finestra">
+                           <accelerator><KeyCodeCombination alt="UP" code="W" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onExitClicked" text="Esci">
+                           <accelerator><KeyCodeCombination alt="UP" code="Q" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
                      </items>
                   </Menu>
-                  <Menu mnemonicParsing="false" text="Edit">
+                  <Menu mnemonicParsing="true" text="_Visualizza">
                      <items>
-                        <Menu mnemonicParsing="false" text="Style">
-                           <items>
-                              <MenuItem mnemonicParsing="false" onAction="#onNormalStyleClicked" text="Normal" />
-                              <MenuItem mnemonicParsing="false" onAction="#onBlackStyleClicked" text="Black" />
-                              <MenuItem mnemonicParsing="false" onAction="#onBlueStyleClicked" text="Blue" />
-                           </items>
-                        </Menu>
-                        <Menu mnemonicParsing="false" text="Import">
-                          <items>
-                            <MenuItem mnemonicParsing="false" text="Action 1" />
-                          </items>
-                        </Menu>
-                        <Menu mnemonicParsing="false" text="Export">
-                           <items>
-                              <MenuItem mnemonicParsing="false" text="Action 1" />
-                           </items>
-                        </Menu>
+                        <RadioMenuItem fx:id="themeLightItem" mnemonicParsing="false" onAction="#onNormalStyleClicked" text="Tema chiaro">
+                           <toggleGroup>
+                              <ToggleGroup fx:id="themeGroup" />
+                           </toggleGroup>
+                        </RadioMenuItem>
+                        <RadioMenuItem fx:id="themeDarkItem" mnemonicParsing="false" onAction="#onBlackStyleClicked" text="Tema scuro" toggleGroup="$themeGroup" />
+                        <RadioMenuItem fx:id="themeBlueItem" mnemonicParsing="false" onAction="#onBlueStyleClicked" text="Tema blu" toggleGroup="$themeGroup" />
+                        <SeparatorMenuItem />
+                        <MenuItem mnemonicParsing="false" onAction="#onFocusPostSearch" text="Cerca un post">
+                           <accelerator><KeyCodeCombination alt="UP" code="K" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onFocusPostItSearch" text="Cerca nei post-it">
+                           <accelerator><KeyCodeCombination alt="UP" code="F" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onToggleFullScreen" text="Schermo intero">
+                           <accelerator><KeyCodeCombination alt="UP" code="F11" control="UP" meta="UP" shift="UP" shortcut="UP" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onToggleMaximize" text="Ingrandisci / riduci finestra" />
+                        <SeparatorMenuItem />
+                        <MenuItem mnemonicParsing="false" onAction="#onShowAgenda" text="Agenda">
+                           <accelerator><KeyCodeCombination alt="UP" code="DIGIT0" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onPreviousPost" text="Post precedente">
+                           <accelerator><KeyCodeCombination alt="DOWN" code="UP" control="UP" meta="UP" shift="UP" shortcut="UP" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onNextPost" text="Post successivo">
+                           <accelerator><KeyCodeCombination alt="DOWN" code="DOWN" control="UP" meta="UP" shift="UP" shortcut="UP" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onToggleBoardView" text="Schede / lista">
+                           <accelerator><KeyCodeCombination alt="UP" code="L" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <SeparatorMenuItem />
+                        <MenuItem mnemonicParsing="false" onAction="#onOpenFilterClicked" text="Filtra i post...">
+                           <accelerator><KeyCodeCombination alt="UP" code="F" control="UP" meta="UP" shift="DOWN" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onOpenStatisticaClicked" text="Statistiche di utilizzo..." />
                      </items>
                   </Menu>
-                  <Menu mnemonicParsing="false" text="Help">
+                  <Menu mnemonicParsing="true" text="_Servizi">
                      <items>
-                        <MenuItem mnemonicParsing="false" onAction="#onAbout" text="About" />
+                        <MenuItem mnemonicParsing="false" onAction="#onBernStrikes" text="Monitora gli scioperi a Berna" />
+                        <SeparatorMenuItem />
+                        <MenuItem mnemonicParsing="false" onAction="#onSettings" text="Chiave ScrapingBee e webhook..." />
+                     </items>
+                  </Menu>
+                  <Menu mnemonicParsing="true" text="_Aiuto">
+                     <items>
+                        <MenuItem mnemonicParsing="false" onAction="#onShowShortcuts" text="Scorciatoie da tastiera">
+                           <accelerator><KeyCodeCombination alt="UP" code="F1" control="UP" meta="UP" shift="UP" shortcut="UP" /></accelerator>
+                        </MenuItem>
+                        <SeparatorMenuItem />
+                        <MenuItem mnemonicParsing="false" onAction="#onTestNotification" text="Invia una notifica di prova" />
+                        <MenuItem mnemonicParsing="false" onAction="#onOpenDataFolder" text="Apri la cartella dei dati" />
+                        <SeparatorMenuItem />
+                        <MenuItem mnemonicParsing="false" onAction="#onAbout" text="Informazioni su Post Manager" />
                      </items>
                   </Menu>
                </menus>
-               <padding>
-                  <Insets left="4.0" top="3.0" />
-               </padding>
             </MenuBar>
          </children>
-      </HBox>
+      </VBox>
    </top>
+   <center>
+      <HBox styleClass="workspace">
+         <children>
+            <VBox fx:id="sidePanel" minWidth="264.0" prefWidth="264.0" maxWidth="264.0" styleClass="sidebar">
+               <children>
+                  <HBox alignment="CENTER_LEFT" spacing="6.0" styleClass="sidebar-top">
+                     <children>
+                        <TextField fx:id="searchField" promptText="Cerca post  (Ctrl+K)" styleClass="search-field" HBox.hgrow="ALWAYS" />
+                        <Button fx:id="addButton" focusTraversable="false" mnemonicParsing="false" onAction="#onAggiungiPostClicked" styleClass="accent, sidebar-add" text="+">
+                           <tooltip><Tooltip text="Nuovo post (Ctrl+Shift+N)" /></tooltip>
+                        </Button>
+                     </children>
+                  </HBox>
+                  <HBox fx:id="agendaRow" alignment="CENTER_LEFT" onMouseClicked="#onShowAgenda" spacing="10.0" styleClass="post-row, agenda-row">
+                     <children>
+                        <Label styleClass="post-avatar, agenda-avatar" text="✓" />
+                        <Label maxWidth="Infinity" styleClass="post-row-name" text="Agenda" HBox.hgrow="ALWAYS" />
+                        <Label fx:id="agendaExpired" styleClass="post-row-expired" />
+                        <Label fx:id="agendaToday" styleClass="post-row-count" />
+                     </children>
+                  </HBox>
+                  <HBox alignment="CENTER_LEFT" spacing="6.0" styleClass="sidebar-heading">
+                     <children>
+                        <Label styleClass="section-label" text="POST" />
+                        <Label fx:id="postCountLabel" styleClass="section-count" />
+                     </children>
+                  </HBox>
+                  <ScrollPane fx:id="scrollPane" fitToWidth="true" hbarPolicy="NEVER" styleClass="sidebar-scroll" VBox.vgrow="ALWAYS" />
+                  <VBox fx:id="pannelloModifica" spacing="4.0" styleClass="sidebar-section">
+                     <children>
+                        <HBox alignment="CENTER_LEFT" spacing="6.0" styleClass="sidebar-heading">
+                           <children>
+                              <Label styleClass="section-label" text="PROSSIME SCADENZE" />
+                              <Region HBox.hgrow="ALWAYS" />
+                              <Label fx:id="reminderStatusLabel" styleClass="badge" />
+                           </children>
+                        </HBox>
+                        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" maxHeight="240.0" prefHeight="200.0" styleClass="sidebar-scroll">
+                           <content>
+                              <VBox fx:id="upcomingBox" spacing="1.0" />
+                           </content>
+                        </ScrollPane>
+                     </children>
+                  </VBox>
+                  <HBox alignment="CENTER" spacing="2.0" styleClass="sidebar-footer">
+                     <children>
+                        <Button fx:id="importButton" focusTraversable="false" mnemonicParsing="false" onAction="#onImport" styleClass="ghost, small" text="Importa" />
+                        <Button fx:id="filterButton" focusTraversable="false" mnemonicParsing="false" onAction="#onOpenFilterClicked" styleClass="ghost, small" text="Filtra" />
+                        <Button fx:id="statisticaBtn" focusTraversable="false" mnemonicParsing="false" onAction="#onOpenStatisticaClicked" styleClass="ghost, small" text="Statistiche" />
+                     </children>
+                  </HBox>
+               </children>
+            </VBox>
+            <StackPane fx:id="workspaceArea" styleClass="workspace-area" HBox.hgrow="ALWAYS">
+               <children>
+                  <VBox fx:id="emptyWorkspace" alignment="CENTER" maxWidth="460.0" spacing="12.0" styleClass="empty-workspace">
+                     <children>
+                        <Text fx:id="title" styleClass="page-title" text="Scegli un post" />
+                        <Label styleClass="muted" text="Clicca un post a sinistra per vedere i suoi post-it, o l'Agenda per tutto ciò che scade.&#10;Ctrl+0 Agenda · Ctrl+1…9 i primi nove post · Alt+↑/↓ precedente o successivo · Ctrl+K cerca." textAlignment="CENTER" wrapText="true" />
+                        <Button fx:id="esciBtn" mnemonicParsing="false" onAction="#onAggiungiPostClicked" styleClass="accent" text="+  Nuovo post" />
+                     </children>
+                  </VBox>
+               </children>
+            </StackPane>
+         </children>
+      </HBox>
+   </center>
 </BorderPane>

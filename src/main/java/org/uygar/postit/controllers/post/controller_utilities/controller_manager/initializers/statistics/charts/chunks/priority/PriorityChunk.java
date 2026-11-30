@@ -11,7 +11,7 @@ import java.util.List;
 public class PriorityChunk extends StatisticsChunkPane {
 
     public PriorityChunk(Pane parentPane, PostItContainer postItContainer) {
-        super("Priority - month relationship", List.of(new PriorityBarChart(postItContainer)), parentPane, postItContainer);
+        super("Priorità media per mese", List.of(new PriorityBarChart(postItContainer)), parentPane, postItContainer);
     }
 
 }

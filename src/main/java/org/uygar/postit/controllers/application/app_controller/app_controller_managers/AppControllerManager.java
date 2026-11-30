@@ -1,16 +1,15 @@
 package org.uygar.postit.controllers.application.app_controller.app_controller_managers;
 
+import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
-import javafx.scene.control.Button;
+import javafx.scene.Cursor;
 import javafx.scene.input.MouseEvent;
 import javafx.stage.Stage;
 import org.uygar.postit.controllers.application.app_controller.AppController;
-import org.uygar.postit.controllers.application.utils.app_loader.PostLoader;
 import org.uygar.postit.post.Post;
 import org.uygar.postit.post.viewers.post.PostGridViewer;
 
-import java.util.Optional;
-import java.util.function.Consumer;
 
 public class AppControllerManager extends AppManager {
 
@@ -22,33 +21,11 @@ public class AppControllerManager extends AppManager {
 
     public class AppInitializer {
 
-        public static final int MODIFICA_BTNS_HORIZONTAL_MARGIN = 60;
-
         public void initialize() {
-            initAndRequestFocusToSearchField();
-            initModificaButtonsSize();
             initPostGrid();
-            appController.controllerManager.sizeManager.changeOnStageSize();
+            initPostCounter();
             appController.searchField.textProperty().addListener(this::onSearchChanged);
-            appController.controllerManager = new AppControllerManager(appController);
-            appController.styleManager = new AppStyleManager(appController);
-        }
-
-        private void initModificaButtonsSize() {
-            Consumer<Button> applyToButton = button -> {
-                button.prefWidthProperty().bind(appController.pannelloModifica.widthProperty().subtract(MODIFICA_BTNS_HORIZONTAL_MARGIN));
-            };
-
-            applyToButton.accept(appController.addButton);
-            applyToButton.accept(appController.importButton);
-            applyToButton.accept(appController.filterButton);
-            applyToButton.accept(appController.statisticaBtn);
-            applyToButton.accept(appController.esciBtn);
-        }
-
-        private void initAndRequestFocusToSearchField() {
-            appController.searchField.setFocusTraversable(true);
-            appController.searchField.requestFocus();
+            Platform.runLater(appController.searchField::requestFocus);
         }
 
         private void initPostGrid() {
@@ -58,18 +35,19 @@ public class AppControllerManager extends AppManager {
             appController.scrollPane.setContent(appController.postGrid);
         }
 
+        private void initPostCounter() {
+            appController.postCountLabel.textProperty().bind(Bindings.createStringBinding(() -> {
+                int count = appController.postOrganizer.getPostList().size();
+                return String.valueOf(count);
+            }, appController.postOrganizer.getPostList()));
+        }
+
         public void onSearchChanged(ObservableValue<? extends String> obs, String oldVal, String newVal) {
             appController.postGrid.filterPostsNameContaining(newVal);
         }
 
         public void onSelectedPostChange(ObservableValue<? extends Post> v, Post oldV, Post newV) {
-            Optional<Post> newPost = Optional.ofNullable(newV);
-            newPost.ifPresent(this::loadPost);
-        }
-
-        private void loadPost(Post post) {
-            PostLoader loader = new PostLoader(appController, post);
-            loader.load();
+            appController.showPost(newV);
         }
     }
 
@@ -79,34 +57,20 @@ public class AppControllerManager extends AppManager {
         private double onClickedX, onClickedY;
 
         public void savePositionOnMousePressed(MouseEvent event) {
-            onClickedX = event.getX();
-            onClickedY = event.getY();
+            onClickedX = event.getSceneX();
+            onClickedY = event.getSceneY();
         }
 
         public void changePositionOnMouseDragged(MouseEvent event) {
             Stage mainStage = (Stage) appController.application.getScene().getWindow();
+            // Near the border the drag resizes the window instead (see WindowResizer)
+            Cursor cursor = mainStage.getScene().getCursor();
+            if (mainStage.isMaximized() || (cursor != null && cursor != Cursor.DEFAULT)) return;
             double xDiff = event.getScreenX() - onClickedX;
             double yDiff = event.getScreenY() - onClickedY;
 
             mainStage.setX(xDiff);
             mainStage.setY(yDiff);
-        }
-
-    }
-
-    public AppSizeResponsivenessManager sizeManager = new AppSizeResponsivenessManager();
-
-    public class AppSizeResponsivenessManager {
-
-        public void changeOnStageSize() {
-            appController.getStage().widthProperty().addListener((obs, oldWidth, newWidth) -> {
-                appController.scrollPane.setPrefWidth(((double) newWidth * (487.0 / 850)));
-                appController.pannelloModifica.setPrefWidth(((double) newWidth * (300.0 / 850)));
-            });
-            appController.getStage().heightProperty().addListener((obs, oldHeight, newHeight) -> {
-                appController.scrollPane.setPrefHeight((double) newHeight * (326.0 / 544));
-                appController.pannelloModifica.setPrefHeight(((double) newHeight * (218.0 / 544)));
-            });
         }
 
     }

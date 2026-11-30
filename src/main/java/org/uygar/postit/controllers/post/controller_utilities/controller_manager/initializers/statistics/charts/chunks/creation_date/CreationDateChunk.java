@@ -11,7 +11,7 @@ import java.util.List;
 public class CreationDateChunk extends StatisticsChunkPane {
 
     public CreationDateChunk(Pane parentPane, PostItContainer postItContainer) {
-        super("Creation Date", List.of(new CreationDatePieChart(postItContainer),
+        super("Data di creazione", List.of(new CreationDatePieChart(postItContainer),
                 new CreationDateBarChart(postItContainer)
                 ), parentPane, postItContainer);
         super.setId("creationDateChunk");

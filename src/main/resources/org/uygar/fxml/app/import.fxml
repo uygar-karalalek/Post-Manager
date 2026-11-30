@@ -11,57 +11,56 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
-<BorderPane fx:id="import_root_pane" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="712.0" prefWidth="758.0" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.uygar.postit.controllers.application.import_controller.ImportController">
+<BorderPane id="import" fx:id="import_root_pane" styleClass="window-root" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.uygar.postit.controllers.application.import_controller.ImportController">
     <top>
-        <Label prefHeight="40.0" prefWidth="44.0" text="IMPORT" BorderPane.alignment="CENTER" />
+        <VBox styleClass="dialog-header">
+            <children>
+                <Label styleClass="page-title" text="Importa post" />
+                <Label styleClass="muted" text="Recupera i post salvati con &quot;Esporta&quot;: scegli la cartella che li contiene e premi Importa." wrapText="true" />
+            </children>
+        </VBox>
     </top>
     <center>
-        <TabPane prefHeight="200.0" prefWidth="200.0" tabClosingPolicy="UNAVAILABLE" BorderPane.alignment="CENTER">
+        <TabPane tabClosingPolicy="UNAVAILABLE">
             <tabs>
-                <Tab text="Default source">
+                <Tab text="Cartella dei backup">
                     <content>
-                        <VBox prefHeight="545.0" prefWidth="965.0" spacing="10.0">
+                        <VBox spacing="12.0">
                             <children>
-                                <HBox alignment="CENTER_LEFT" minHeight="45.0" prefHeight="79.0" prefWidth="738.0" spacing="10.0">
+                                <HBox alignment="CENTER_LEFT" spacing="8.0">
                                     <children>
-                                        <Label text="Choose file from default source list" />
-                                        <TextField fx:id="default_source_folder" prefHeight="25.0" prefWidth="337.0" promptText="set default source folder..." />
-                                        <Button mnemonicParsing="false" onAction="#onSetDefaultFolder" text="..." />
+                                        <TextField fx:id="default_source_folder" editable="false" promptText="Scegli la cartella in cui esporti i post..." HBox.hgrow="ALWAYS" />
+                                        <Button mnemonicParsing="false" onAction="#onSetDefaultFolder" text="Sfoglia..." />
                                     </children>
                                 </HBox>
-                                <ListView fx:id="post_list" maxHeight="1.7976931348623157E308" prefHeight="474.0" prefWidth="738.0">
-                                    <VBox.margin>
-                                        <Insets top="20.0" />
-                                    </VBox.margin>
-                                </ListView>
+                                <ListView fx:id="post_list" styleClass="import-list" VBox.vgrow="ALWAYS" />
                             </children>
                             <padding>
-                                <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
+                                <Insets bottom="16.0" left="20.0" right="20.0" top="16.0" />
                             </padding>
                         </VBox>
                     </content>
                 </Tab>
-                <Tab text="Choose Post Folder">
+                <Tab text="Singolo post">
                     <content>
-                        <VBox maxHeight="2000.0" prefHeight="1000.0" prefWidth="100.0" spacing="10.0">
+                        <VBox spacing="12.0">
                             <children>
-                                <Label text="Choose from specific path" />
-                                <HBox prefHeight="15.0" prefWidth="600.0" spacing="10.0">
+                                <HBox alignment="CENTER_LEFT" spacing="8.0">
                                     <children>
-                                        <TextField fx:id="import_specific_post_recovery_field" prefHeight="25.0" prefWidth="330.0" promptText="Post recovery folder..." />
-                                        <Button mnemonicParsing="false" onAction="#onPostRecoveryFolder" prefHeight="25.0" prefWidth="28.0" text="..." />
+                                        <TextField fx:id="import_specific_post_recovery_field" editable="false" promptText="Scegli la cartella di un post esportato..." HBox.hgrow="ALWAYS" />
+                                        <Button mnemonicParsing="false" onAction="#onPostRecoveryFolder" text="Sfoglia..." />
                                     </children>
                                 </HBox>
-                                <HBox fx:id="chosen_folder" prefHeight="112.0" prefWidth="738.0">
-                           <children>
-                              <fx:include fx:id="importSpecific" source="import_specific_list_item.fxml" />
-                           </children>
+                                <HBox fx:id="chosen_folder">
+                                    <children>
+                                        <fx:include fx:id="importSpecific" source="import_specific_list_item.fxml" />
+                                    </children>
                                 </HBox>
-                                <Label prefHeight="17.0" prefWidth="199.0" text="Last visited files" />
-                                <ListView fx:id="specific_folder_list" prefHeight="290.0" prefWidth="738.0" />
+                                <Label styleClass="card-title" text="Cartelle recenti" />
+                                <ListView fx:id="specific_folder_list" styleClass="import-list" VBox.vgrow="ALWAYS" />
                             </children>
                             <padding>
-                                <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
+                                <Insets bottom="16.0" left="20.0" right="20.0" top="16.0" />
                             </padding>
                         </VBox>
                     </content>

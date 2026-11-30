@@ -1,7 +1,7 @@
 package org.uygar.postit.controllers.exception;
 
 import javafx.scene.control.Alert;
-import org.uygar.postit.controllers.WindowDimensions;
+import org.uygar.postit.controllers.application.utils.Dialogs;
 
 public class WrongFieldsException extends Exception {
 
@@ -19,22 +19,10 @@ public class WrongFieldsException extends Exception {
     }
 
     private void showExceptionMessage(double x, double y) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.getDialogPane().setPrefSize(WindowDimensions.ALERT_WINDOW_DIMENSION.getWidth(),
-                WindowDimensions.ALERT_WINDOW_DIMENSION.getHeight());
-        alert.setHeight(WindowDimensions.ALERT_WINDOW_DIMENSION.getHeight());
-        initAlert(this.getMessage(), x, y, alert);
-        alert.showAndWait();
-    }
-
-    private void initAlert(String message, double x, double y, Alert alert) {
-        String stylePath = "org/uygar/stylesheets/alert/alert.css";
-        alert.getDialogPane().getStylesheets().add(stylePath);
-        alert.setTitle("Attenzione!");
-        alert.setHeaderText("Errore rilevato.");
-        alert.setContentText(message);
+        Alert alert = Dialogs.build(Alert.AlertType.ERROR, null, "Attenzione!", "Controlla i campi", this.getMessage());
         alert.setX(x);
         alert.setY(y);
+        alert.showAndWait();
     }
 
     public static void throwWrongFieldExceptionIf(boolean condition, String message,

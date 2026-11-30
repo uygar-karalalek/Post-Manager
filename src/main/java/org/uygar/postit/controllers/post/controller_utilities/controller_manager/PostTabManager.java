@@ -1,6 +1,5 @@
 package org.uygar.postit.controllers.post.controller_utilities.controller_manager;
 
-import javafx.beans.value.ObservableValue;
 import javafx.stage.Stage;
 import org.uygar.postit.controllers.post.PostController;
 import org.uygar.postit.controllers.post.controller_utilities.controller_manager.initializers.post.PostTabInitializer;
@@ -40,18 +39,8 @@ public class PostTabManager extends PostControllerWrapper implements PostControl
     }
 
     public void setMinSizeListenerByDimensionOfStage(Stage stage) {
-        stage.widthProperty().addListener(this::onWindowWidthChangeResizePostItGrid);
-        stage.heightProperty().addListener(this::onWindowHeightChangeResizePostItGrid);
-    }
-
-    private void onWindowWidthChangeResizePostItGrid(ObservableValue<? extends Number> obs, Number oldVal, Number newWidth) {
-        if ((double) newWidth < postController.minDimension.getWidth())
-            postController.rootTabPane.getScene().getWindow().setWidth(postController.minDimension.getWidth());
-    }
-
-    private void onWindowHeightChangeResizePostItGrid(ObservableValue<? extends Number> obs, Number oldVal, Number newVal) {
-        if ((double) newVal < postController.minDimension.getHeight())
-            postController.rootTabPane.getScene().getWindow().setHeight(postController.minDimension.getHeight());
+        stage.setMinWidth(postController.minDimension.getWidth());
+        stage.setMinHeight(postController.minDimension.getHeight());
     }
 
 }

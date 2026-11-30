@@ -2,9 +2,9 @@ package org.uygar.postit.controllers.post.postit.editor_manager.managers;
 
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
-import javafx.scene.control.DatePicker;
+import javafx.css.PseudoClass;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
@@ -14,10 +14,15 @@ import javafx.scene.shape.Rectangle;
 import org.uygar.postit.controllers.post.postit.editor_manager.PostItEditorManager;
 import org.uygar.postit.post.properties.Colore;
 
+import java.util.EnumMap;
+import java.util.Map;
+
 public class EditorColorChangeManager extends EditorManager {
 
     public static final Colore DEFAULT_EDITOR_COLOR = Colore.GIALLO;
-    private static final int RECTANGLE_COLOR_CHOICE_SIZE = 20;
+    private static final int RECTANGLE_COLOR_CHOICE_SIZE = 14;
+    private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
+    private final Map<Colore, Rectangle> selectedChoice = new EnumMap<>(Colore.class);
 
     public EditorColorChangeManager(PostItEditorManager manager) {
         super(manager);
@@ -25,8 +30,8 @@ public class EditorColorChangeManager extends EditorManager {
 
     @Override
     public void initialize() {
-        initializeRectangleColor();
         addPosItColorChoicesAsRectangles();
+        initializeRectangleColor();
     }
 
     public void initializeRectangleColor() {
@@ -41,27 +46,22 @@ public class EditorColorChangeManager extends EditorManager {
         double green = newColore.postItTextColor.getGreen() * 255;
         double blue = newColore.postItTextColor.getBlue() * 255;
 
-        String fieldColor = "-fx-text-fill: rgb(" + red + ", " + green + ", " + blue + ");";
+        String fieldColor = "-fx-text-fill: rgb(" + red + ", " + green + ", " + blue + "); "
+                + "-fx-prompt-text-fill: rgba(" + red + ", " + green + ", " + blue + ", 0.55);";
         getManager().getPostItController().titoloField.setStyle(fieldColor);
         // I DON'T KNOW WHY JAVAFX DOES ALSO AN ALIGNMENT OVERRIDE
         getManager().getPostItController().titoloField.setAlignment(Pos.CENTER);
         getManager().getPostItController().compitoField.setStyle(fieldColor);
 
-        getManager().getPostItController().propertyBox.getChildren().forEach(node -> {
-                    node.setStyle("-fx-background-color: linear-gradient(" + newColore.getPostItColorWebFormat() + " 95%, #ffc9c9);");
-                    if (node instanceof Pane) setLabelColorRecursively((Pane) node, newColore.getPostItTextColorWebFormat());
-                }
-        );
-    }
+        // Labels written on the paper take the ink of the note; inputs keep a light
+        // background with dark text (see postit.css), readable on every color
+        // Inline styles: they win over the stylesheets of the theme
+        getManager().getPostItController().noteContent.lookupAll(".note-label").forEach(node ->
+                node.setStyle("-fx-text-fill: " + newColore.getPostItTextColorWebFormat() + ";"));
+        getManager().getPostItController().dropHint.setStyle("-fx-text-fill: " + newColore.getPostItTextColorWebFormat()
+                + "; -fx-opacity: 0.6;");
 
-    private void setLabelColorRecursively(Pane pane, String labelWebColor) {
-        if (pane.getChildren().size() == 0) return;
-        pane.getChildren().forEach(innerNode -> {
-            if (innerNode instanceof Pane) setLabelColorRecursively((Pane) innerNode, labelWebColor);
-            else if (innerNode instanceof Label) ((Label)innerNode).setTextFill(Color.web(labelWebColor));
-            else if (innerNode instanceof TextField) innerNode.setStyle("-fx-text-fill: " + labelWebColor);
-            else if (innerNode instanceof DatePicker) ((DatePicker) innerNode).getEditor().setStyle("-fx-text-fill: " + labelWebColor);
-        });
+        selectedChoice.forEach((colore, swatch) -> swatch.pseudoClassStateChanged(SELECTED, colore == newColore));
     }
 
     public void addPosItColorChoicesAsRectangles() {
@@ -74,8 +74,8 @@ public class EditorColorChangeManager extends EditorManager {
             postItColorChoice.getStyleClass().add("color");
 
             postItColorChoice.setOnMouseClicked(mouseEvent -> getManager().rectangleColor.set(choice));
-            postItColorChoice.setOnMouseEntered(mouseEvent -> postItColorChoice.setHeight(RECTANGLE_COLOR_CHOICE_SIZE * 1.4));
-            postItColorChoice.setOnMouseExited(mouseEvent -> postItColorChoice.setHeight(RECTANGLE_COLOR_CHOICE_SIZE));
+            Tooltip.install(postItColorChoice, new Tooltip(choice.colorName));
+            selectedChoice.put(choice, postItColorChoice);
 
             VBox colorRectangleWrapper = new VBox();
             colorRectangleWrapper.setId("colorRectangleVBoxWrapper");

@@ -1,0 +1,257 @@
+/* Main window */
+
+#application {
+    -fx-border-color: -pm-border-strong;
+    -fx-border-width: 1;
+}
+
+.title-bar {
+    -fx-background-color: -pm-titlebar;
+    -fx-padding: 0 0 0 12;
+    -fx-min-height: 36;
+    -fx-pref-height: 36;
+}
+
+.title-bar-text {
+    -fx-text-fill: -pm-titlebar-text;
+    -fx-font-weight: bold;
+}
+
+.window-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-radius: 0;
+    -fx-text-fill: -pm-titlebar-text;
+    -fx-font-size: 13px;
+    -fx-min-width: 46;
+    -fx-pref-width: 46;
+    -fx-pref-height: 36;
+    -fx-padding: 0;
+}
+
+.window-button:hover {
+    -fx-background-color: rgba(128, 128, 128, 0.22);
+}
+
+.window-close:hover {
+    -fx-background-color: #d9363e;
+    -fx-text-fill: white;
+}
+
+
+/* ---------------------------------------------------------------- workspace: sidebar + post */
+
+.workspace {
+    -fx-background-color: -pm-bg;
+}
+
+.sidebar {
+    -fx-background-color: -pm-surface-alt;
+    -fx-border-color: transparent -pm-border transparent transparent;
+    -fx-padding: 12 10 8 10;
+    -fx-spacing: 6;
+    -fx-max-width: 300;
+}
+
+.sidebar .search-field {
+    -fx-padding: 6 12 6 12;
+}
+
+.sidebar-add {
+    -fx-font-size: 16px;
+    -fx-padding: 2 0 2 0;
+    -fx-min-width: 32;
+    -fx-pref-width: 32;
+    -fx-min-height: 32;
+    -fx-background-radius: 16;
+    -fx-border-radius: 16;
+}
+
+.sidebar-heading {
+    -fx-padding: 8 6 2 8;
+}
+
+.section-label {
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pm-text-muted;
+}
+
+.section-count {
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -pm-text-muted;
+}
+
+.sidebar-scroll, .sidebar-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.sidebar-section {
+    -fx-border-color: -pm-border transparent transparent transparent;
+    -fx-padding: 4 0 0 0;
+}
+
+.sidebar-footer {
+    -fx-border-color: -pm-border transparent transparent transparent;
+    -fx-padding: 6 0 0 0;
+}
+
+.button.small {
+    -fx-font-size: 11.5px;
+    -fx-padding: 4 8 4 8;
+    -fx-text-fill: -pm-text-muted;
+}
+
+.button.small:hover {
+    -fx-text-fill: -pm-text;
+}
+
+.sidebar .badge {
+    -fx-font-size: 10px;
+    -fx-padding: 1 6 1 6;
+}
+
+/* A post in the sidebar */
+
+#postGridViewer {
+    -fx-padding: 0 0 6 0;
+}
+
+.post-row {
+    -fx-padding: 5 8 5 6;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+    -fx-min-height: 36;
+}
+
+.post-row:hover {
+    -fx-background-color: -pm-hover;
+}
+
+.post-row:selected {
+    -fx-background-color: -pm-accent-soft;
+}
+
+.post-avatar {
+    -fx-min-width: 26;
+    -fx-min-height: 26;
+    -fx-pref-width: 26;
+    -fx-pref-height: 26;
+    -fx-background-radius: 7;
+    -fx-alignment: center;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-font-size: 12.5px;
+}
+
+.post-row-name {
+    -fx-font-size: 13.5px;
+    -fx-text-fill: -pm-text;
+}
+
+.post-row:selected .post-row-name {
+    -fx-font-weight: bold;
+}
+
+.post-row-count {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pm-text-muted;
+    -fx-background-color: -pm-hover;
+    -fx-background-radius: 9;
+    -fx-padding: 1 7 1 7;
+}
+
+.post-row:selected .post-row-count {
+    -fx-background-color: -pm-surface;
+}
+
+.post-row-expired {
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+    -fx-background-color: -pm-danger;
+    -fx-background-radius: 9;
+    -fx-padding: 1 6 1 6;
+}
+
+.post-row-shortcut {
+    -fx-font-size: 10px;
+    -fx-text-fill: -pm-text-muted;
+    -fx-opacity: 0;
+    -fx-min-width: 16;
+}
+
+.post-row:hover .post-row-shortcut {
+    -fx-opacity: 0.8;
+}
+
+/* Right side: the selected post, or a welcome page */
+
+.workspace-area {
+    -fx-background-color: -pm-bg;
+}
+
+.empty-workspace {
+    -fx-padding: 40;
+}
+
+.page-title {
+    -fx-font-size: 24px;
+}
+
+/* ---------------------------------------------------------------- upcoming deadlines */
+
+.plain-scroll {
+    -fx-background-color: transparent;
+}
+
+.deadline-row {
+    -fx-padding: 5 6 5 8;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+
+.deadline-row:hover {
+    -fx-background-color: -pm-hover;
+}
+
+.deadline-dot {
+    -fx-stroke: rgba(0, 0, 0, 0.2);
+}
+
+.deadline-title {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pm-text;
+}
+
+.deadline-subtitle {
+    -fx-font-size: 11px;
+    -fx-text-fill: -pm-text-muted;
+}
+
+.deadline-when {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pm-text-muted;
+}
+
+.deadline-when.soon {
+    -fx-text-fill: -pm-warning;
+}
+
+.deadline-when.expired {
+    -fx-text-fill: -pm-danger;
+}
+
+/* The agenda, on top of the posts */
+.agenda-row {
+    -fx-padding: 6 8 6 6;
+}
+
+.agenda-avatar {
+    -fx-background-color: -pm-text;
+    -fx-text-fill: -pm-bg;
+}

@@ -7,8 +7,6 @@ import java.util.List;
 
 public interface PostItContainer extends Container {
 
-    String DB_PATH = "jdbc:sqlite:postit.db";
-
     void sortPostIts();
 
     List<PostIt> getList();

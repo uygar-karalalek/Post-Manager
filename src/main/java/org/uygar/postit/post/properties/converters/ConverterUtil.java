@@ -53,7 +53,11 @@ public class ConverterUtil {
             LocalDateTime creationDate = LocalDateTime.parse(postIts.get("creationDate").get(dataElementIndex));
             LocalDateTime endDate = LocalDateTime.parse(postIts.get("endDate").get(dataElementIndex));
             Colore colore = Colore.valueOf(postIts.get("colore").get(dataElementIndex));
-            return Optional.of(new PostIt(id, fatherId, done, title, text, creationDate, endDate, colore, priority));
+            PostIt postIt = new PostIt(id, fatherId, done, title, text, creationDate, endDate, colore, priority);
+            List<String> reminders = postIts.get("reminder");
+            if (reminders != null && reminders.get(dataElementIndex) != null)
+                postIt.setReminder(Integer.parseInt(reminders.get(dataElementIndex)));
+            return Optional.of(postIt);
         }
         return Optional.empty();
     }

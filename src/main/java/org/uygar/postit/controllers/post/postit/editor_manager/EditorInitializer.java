@@ -9,6 +9,8 @@ public class EditorInitializer {
     private final EditorDragManager dragManager;
     private final EditorDataManager dataManager;
     private final EditorFocusManager focusManager;
+    private final EditorAttachmentManager attachmentManager;
+    private final EditorContentManager contentManager;
 
     public EditorInitializer(PostItEditorManager manager) {
         this.initialValuesManager = new InitialValuesManager(manager);
@@ -16,6 +18,8 @@ public class EditorInitializer {
         this.dragManager = new EditorDragManager(manager);
         this.dataManager = new EditorDataManager(manager);
         this.focusManager = new EditorFocusManager(manager);
+        this.attachmentManager = new EditorAttachmentManager(manager);
+        this.contentManager = new EditorContentManager(manager);
     }
 
     public void initialize() {
@@ -24,6 +28,16 @@ public class EditorInitializer {
         this.dragManager.initialize();
         this.dataManager.initialize();
         this.focusManager.initialize();
+        this.attachmentManager.initialize();
+        this.contentManager.initialize();
+    }
+
+    public EditorContentManager getContentManager() {
+        return contentManager;
+    }
+
+    public EditorAttachmentManager getAttachmentManager() {
+        return attachmentManager;
     }
 
     public EditorDataManager getDataManager() {

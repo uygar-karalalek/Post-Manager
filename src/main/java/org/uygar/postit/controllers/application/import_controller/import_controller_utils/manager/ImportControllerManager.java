@@ -1,9 +1,13 @@
 package org.uygar.postit.controllers.application.import_controller.import_controller_utils.manager;
 
 import javafx.beans.InvalidationListener;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.stage.DirectoryChooser;
 import org.uygar.postit.controllers.application.import_controller.ImportController;
 import org.uygar.postit.controllers.application.import_controller.import_controller_utils.views.recovery_post_list_view.RecoveryListCellFactory;
@@ -11,7 +15,9 @@ import org.uygar.postit.data.recoveries.post.recovery_folder.reader.RecoveryPost
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -29,17 +35,20 @@ public class ImportControllerManager extends ImportManager {
             importController.applicationProperties.putSpecificFolderProperty(absolutePath);
             importController.applicationProperties.storeProperties();
             updateSpecificSourceList();
-            updateSpecificFolderProperty();
+            updateSpecificFolderProperty(absolutePath);
         });
     }
 
-    public void updateSpecificFolderProperty() {
-        String multiplePaths = importController.applicationProperties.getStringProperty("specificImportProperty");
-        String singlePath = importController.default_source_folder.getText();
+    // Remembers the chosen folders, the last one at the end
+    public void updateSpecificFolderProperty(String chosenPath) {
+        String multiplePaths = importController.applicationProperties.getStringProperty("specificImportFolder");
+        List<String> paths = new ArrayList<>();
+        if (multiplePaths != null)
+            Arrays.stream(multiplePaths.split(",")).filter(path -> !path.isBlank() && !path.equals(chosenPath))
+                    .forEach(paths::add);
+        paths.add(chosenPath);
 
-        multiplePaths += multiplePaths.isBlank() ? singlePath : "," + singlePath;
-
-        importController.applicationProperties.putProperty("specificImportFolder", multiplePaths);
+        importController.applicationProperties.putProperty("specificImportFolder", String.join(",", paths));
         importController.applicationProperties.storeProperties();
     }
 
@@ -48,6 +57,7 @@ public class ImportControllerManager extends ImportManager {
                 {
                     String absolutePath = chosenDir.getAbsolutePath();
                     importController.default_source_folder.setText(absolutePath);
+                    importController.post_list.getItems().clear();
                     updateDefaultSourceList();
                     updateDefaultFolderProperty();
                 }
@@ -56,6 +66,9 @@ public class ImportControllerManager extends ImportManager {
 
     public void chooseFolder(Consumer<File> onFileFound) {
         DirectoryChooser directoryChooser = new DirectoryChooser();
+        directoryChooser.setTitle("Scegli la cartella da importare");
+        File current = new File(Optional.ofNullable(importController.default_source_folder.getText()).orElse(""));
+        if (current.isDirectory()) directoryChooser.setInitialDirectory(current);
         File chosenDir = directoryChooser.showDialog(importController.getStage());
 
         if (chosenDir != null) onFileFound.accept(chosenDir);
@@ -121,8 +134,8 @@ public class ImportControllerManager extends ImportManager {
                 showImportedItemOnTopIfChosenAgain(listView, recovery);
             }
 
-        } catch (IOException e) {
-            e.printStackTrace();
+        } catch (IOException | RuntimeException e) {
+            // Not an exported post (e.g. a plain file or an unrelated folder): skip it
         }
     }
 
@@ -142,6 +155,7 @@ public class ImportControllerManager extends ImportManager {
     }
 
     private void constructChosenItemToImport(RecoveryPostReader selectedItem) {
+        if (selectedItem == null) return;
         importController.importSpecificController.setReader(selectedItem);
         importController.importSpecificController.setPostGridViewer(importController.postGridViewer);
         importController.importSpecificController.updateGraphicsByRecoveryPostReader();
@@ -151,12 +165,32 @@ public class ImportControllerManager extends ImportManager {
 
         public void initialize() {
             String lastFolder = importController.applicationProperties.getStringProperty("defaultImportFolder");
+            if (lastFolder == null)
+                lastFolder = importController.applicationProperties.getStringProperty("export_folder");
 
-            String[] folders = importController.applicationProperties.getStringProperty("specificImportFolder").split(",");
-            String lastSpecificFolder = folders[folders.length - 1];
+            String specificFolders = importController.applicationProperties.getStringProperty("specificImportFolder");
+            String[] folders = specificFolders == null ? new String[0] : specificFolders.split(",");
 
-            importController.default_source_folder.setText(lastFolder);
-            importController.import_specific_post_recovery_field.setText(lastSpecificFolder);
+            if (lastFolder != null && new File(lastFolder).isDirectory())
+                importController.default_source_folder.setText(lastFolder);
+            if (folders.length > 0)
+                importController.import_specific_post_recovery_field.setText(folders[folders.length - 1]);
+
+            // The recently chosen folders, the most recent first
+            for (String folder : folders)
+                if (new File(folder).isDirectory())
+                    tryAddPostListItem(importController.specific_folder_list, new File(folder));
+            importController.specific_folder_list.setCellFactory(list -> new ListCell<>() {
+                @Override
+                protected void updateItem(RecoveryPostReader reader, boolean empty) {
+                    super.updateItem(reader, empty);
+                    setText(empty || reader == null ? null : reader.getNewPost().getName() + "   —   " + reader.getAbsolutePath());
+                }
+            });
+            HBox.setHgrow(importController.chosen_folder.getChildren().get(0), Priority.ALWAYS);
+
+            importController.post_list.setPlaceholder(new Label("Nessun post esportato in questa cartella."));
+            importController.specific_folder_list.setPlaceholder(new Label("Nessuna cartella scelta di recente."));
 
             RecoveryListCellFactory recoveryFactoryCallBack = new RecoveryListCellFactory(importController.postGridViewer);
             importController.post_list.setCellFactory(recoveryFactoryCallBack);

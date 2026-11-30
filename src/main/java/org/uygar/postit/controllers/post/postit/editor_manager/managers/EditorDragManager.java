@@ -19,7 +19,8 @@ public class EditorDragManager extends EditorManager {
     }
 
     private void initMouseInteractionEvents() {
-        addTranslateEventsTo(getManager().getPostItController().propertyBox);
+        // The paper itself and its header move the window (not the inputs)
+        addTranslateEventsTo(getManager().getPostItController().headerBar);
         addTranslateEventsTo(getManager().getPostItController().postItRectangle);
     }
 

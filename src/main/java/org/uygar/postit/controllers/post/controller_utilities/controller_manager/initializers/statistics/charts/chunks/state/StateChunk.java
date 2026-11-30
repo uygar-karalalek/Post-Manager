@@ -11,12 +11,11 @@ import java.util.List;
 public class StateChunk extends StatisticsChunkPane {
 
     public StateChunk(Pane parentPane, PostItContainer postItContainer) {
-        super("State", List.of(
+        super("Stato", List.of(
                 new StateBarChart(postItContainer),
                 new StatePieChart(postItContainer)
         ), parentPane, postItContainer);
         super.setId("stateChunk");
-        super.setStyle("-fx-background-color: grey");
     }
 
 }

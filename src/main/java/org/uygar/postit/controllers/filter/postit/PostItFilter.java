@@ -1,5 +1,8 @@
 package org.uygar.postit.controllers.filter.postit;
 
+import org.uygar.postit.post.Post;
+import org.uygar.postit.system.AppPaths;
+
 import org.uygar.postit.controllers.filter.Filter;
 import org.uygar.postit.controllers.filter.FilterUnitContainer;
 import org.uygar.postit.controllers.filter.GeneralFilter;
@@ -109,7 +112,7 @@ public class PostItFilter extends GeneralFilter<PostController, PostIt> implemen
 
         if (dateFilterUnit.isEnabled()) {
             BiPredicate<PostIt, LocalDate> isAfter = (post, date) -> post.getDataScadenza().toLocalDate().isAfter(date);
-            BiPredicate<PostIt, LocalDate> isEqual = (post, date) -> post.getDataCreazione().toLocalDate().isEqual(date);
+            BiPredicate<PostIt, LocalDate> isEqual = (post, date) -> post.getDataScadenza().toLocalDate().isEqual(date);
             BiPredicate<PostIt, LocalDate> isBefore = (post, date) -> post.getDataScadenza().toLocalDate().isBefore(date);
 
             getUnitContainer().addUnit(getDateFilterCondition(isEqual, isAfter, isBefore, dateFilterUnit));
@@ -155,7 +158,12 @@ public class PostItFilter extends GeneralFilter<PostController, PostIt> implemen
     }
 
     private String getPostItFilterSerializerBasedOnPostName() {
-        return "postit_filter_"+getFilterController().loadedPost.getName()+".ser";
+        return fileFor(getFilterController().loadedPost).getPath();
+    }
+
+    /** Saved filters live in the user configuration folder, one per post. */
+    public static File fileFor(Post post) {
+        return AppPaths.configDir().resolve("postit_filter_" + post.getId() + ".ser").toFile();
     }
 
 }

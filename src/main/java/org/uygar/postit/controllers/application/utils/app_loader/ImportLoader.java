@@ -31,7 +31,7 @@ public class ImportLoader extends WindowLoader<AppController, ImportController> 
     private void init() {
         initDisableBinding();
         initImportController();
-//        parentController.styleManager.bindStyleSheetWithControllerName("import", "main", childController.import_root_pane);
+        parentController.styleManager.bindStyleSheetWithControllerName("import", childController.import_root_pane);
         showStage(getWindow());
     }
 
@@ -47,7 +47,7 @@ public class ImportLoader extends WindowLoader<AppController, ImportController> 
 
     private Stage getWindow() {
         return windowInitializer.initializeApplicationWindowAndGet
-                (WindowDimensions.STATISTICA_WINDOW_DIMENSION, Modality.WINDOW_MODAL, childController.import_root_pane, true);
+                (WindowDimensions.IMPORT_WINDOW_DIMENSION, Modality.NONE, childController.import_root_pane, true);
     }
 
     private void initDisableBinding() {

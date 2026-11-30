@@ -1,0 +1,334 @@
+/* Post-it shown as a document */
+
+.document-toolbar {
+    -fx-background-color: -pm-surface;
+    -fx-border-color: transparent transparent -pm-border transparent;
+    -fx-padding: 10 16 10 16;
+}
+
+.toolbar-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.swatch {
+    -fx-stroke: rgba(0, 0, 0, 0.25);
+}
+
+.segmented > .button {
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-padding: 6 12 6 12;
+}
+
+.segmented > .button:first-child {
+    -fx-background-radius: 7 0 0 7;
+    -fx-border-radius: 7 0 0 7;
+}
+
+.segmented > .button:last-child {
+    -fx-background-radius: 0 7 7 0;
+    -fx-border-radius: 0 7 7 0;
+}
+
+.document-sidebar {
+    -fx-background-color: -pm-surface;
+    -fx-border-color: transparent -pm-border transparent transparent;
+    -fx-padding: 16 12 12 12;
+}
+
+.document-sidebar .list-view {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.file-badge {
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+    -fx-background-radius: 4;
+    -fx-padding: 2 5 2 5;
+    -fx-min-width: 34;
+    -fx-alignment: center;
+    -fx-background-color: #6a7280;
+}
+
+.file-badge-pdf { -fx-background-color: #d24545; }
+.file-badge-img { -fx-background-color: #2c9460; }
+.file-badge-note { -fx-background-color: -pm-accent; -fx-font-size: 11px; }
+
+.document-scroll > .viewport {
+    -fx-background-color: -pm-board;
+}
+
+.document-canvas {
+    -fx-padding: 28 24 40 24;
+}
+
+.pdf-view {
+    -fx-background-color: transparent;
+}
+
+.pdf-page {
+    /* A border instead of a shadow: shadows on whole pages make scrolling slow */
+    -fx-background-color: rgba(0, 0, 0, 0.16), white;
+    -fx-background-insets: -1, 0;
+}
+
+/* The note laid out as a sheet of paper (always light, like the PDFs) */
+.paper {
+    -fx-background-color: white;
+    -fx-background-radius: 3;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.28), 14, 0, 0, 3);
+    -fx-padding: 3em 4em 3em 4em;
+}
+
+.paper .label, .paper .text {
+    -fx-fill: #22252b;
+    -fx-text-fill: #22252b;
+}
+
+.paper .muted {
+    -fx-text-fill: #6a7280;
+    -fx-font-size: 0.85em;
+}
+
+.paper .paper-title {
+    -fx-font-size: 2.1em;
+    -fx-font-weight: bold;
+    -fx-fill: #14171c;
+}
+
+.paper .paper-body {
+    -fx-font-family: "Serif";
+    -fx-font-size: 1.2em;
+    -fx-fill: #22252b;
+}
+
+.paper .paper-heading {
+    -fx-font-size: 1.1em;
+    -fx-font-weight: bold;
+}
+
+.paper .separator .line {
+    -fx-border-color: #e3e5ea transparent transparent transparent;
+}
+
+.paper .hyperlink {
+    -fx-text-fill: #3a6ee0;
+}
+
+.chip {
+    -fx-background-color: #f1f3f6;
+    -fx-background-radius: 14;
+    -fx-padding: 0.3em 0.8em 0.3em 0.8em;
+}
+
+.chip .chip-key {
+    -fx-text-fill: #6a7280;
+    -fx-font-size: 0.85em;
+}
+
+.chip .chip-value {
+    -fx-font-weight: bold;
+    -fx-font-size: 0.9em;
+}
+
+.chip-danger {
+    -fx-background-color: #fbe7e7;
+}
+
+.chip-danger .chip-value {
+    -fx-text-fill: #b73535;
+}
+
+.chip-success {
+    -fx-background-color: #e1f4ea;
+}
+
+.chip-success .chip-value {
+    -fx-text-fill: #237a4f;
+}
+
+.document-error {
+    -fx-text-fill: -pm-danger;
+    -fx-padding: 20;
+}
+
+/* ---------------------------------------------------------------- document editor */
+
+.document-statusbar {
+    -fx-background-color: -pm-surface;
+    -fx-border-color: -pm-border transparent transparent transparent;
+    -fx-padding: 6 16 6 16;
+}
+
+.word-editor {
+    -fx-background-color: -pm-board;
+    -fx-padding: 0;
+}
+
+/* The formatting bars of the HTMLEditor: always light, its icons are dark */
+.word-editor .top-toolbar, .word-editor .bottom-toolbar {
+    -fx-background-color: #f6f7f9;
+    -fx-base: #f6f7f9;
+    -fx-border-color: transparent transparent -pm-border transparent;
+    -fx-padding: 6 12 6 12;
+    -fx-spacing: 4;
+}
+
+.word-editor .toggle-button, .word-editor .button {
+    -fx-padding: 5 7 5 7;
+    -fx-background-radius: 5;
+    -fx-border-radius: 5;
+    -fx-border-color: transparent;
+    -fx-background-color: transparent;
+}
+
+.word-editor .toggle-button:hover, .word-editor .button:hover {
+    -fx-background-color: #e6e8ec;
+}
+
+.word-editor .top-toolbar .combo-box-base, .word-editor .bottom-toolbar .combo-box-base {
+    -fx-background-color: white;
+    -fx-border-color: #c5cad3;
+}
+
+.word-editor .top-toolbar .combo-box .list-cell, .word-editor .bottom-toolbar .combo-box .list-cell {
+    -fx-text-fill: #1d2127;
+}
+
+.word-editor .toggle-button:selected {
+    -fx-background-color: #dce6fb;
+    -fx-border-color: #3a6ee0;
+}
+
+.word-editor .combo-box-base, .word-editor .color-picker {
+    -fx-background-radius: 5;
+    -fx-border-radius: 5;
+}
+
+/* ---------------------------------------------------------------- PDF annotations */
+
+.markup-toolbar {
+    -fx-background-color: -pm-surface;
+    -fx-border-color: transparent transparent -pm-border transparent;
+    -fx-padding: 6 14 6 14;
+}
+
+.markup-tool {
+    -fx-font-size: 12px;
+    -fx-padding: 5 9 5 9;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-border-width: 1 0 1 1;
+    -fx-text-fill: -pm-text-muted;
+}
+
+.markup-tool:first-child {
+    -fx-background-radius: 7 0 0 7;
+    -fx-border-radius: 7 0 0 7;
+}
+
+.markup-tool:last-child {
+    -fx-background-radius: 0 7 7 0;
+    -fx-border-radius: 0 7 7 0;
+    -fx-border-width: 1;
+}
+
+.markup-tool:selected {
+    -fx-background-color: -pm-accent-soft;
+    -fx-text-fill: -pm-accent;
+    -fx-font-weight: bold;
+}
+
+.markup-swatch {
+    -fx-min-width: 20;
+    -fx-min-height: 20;
+    -fx-pref-width: 20;
+    -fx-pref-height: 20;
+    -fx-padding: 0;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-border-color: rgba(0, 0, 0, 0.25);
+    -fx-border-width: 1;
+}
+
+.markup-swatch:selected {
+    -fx-border-color: -pm-text;
+    -fx-border-width: 2.5;
+}
+
+.markup-icon {
+    -fx-font-size: 15px;
+    -fx-padding: 2 9 2 9;
+}
+
+.markup-status {
+    -fx-text-fill: -pm-text-muted;
+    -fx-font-size: 11.5px;
+}
+
+.markup-panel {
+    -fx-background-color: -pm-surface-alt;
+    -fx-border-color: transparent transparent transparent -pm-border;
+    -fx-padding: 12 10 10 12;
+}
+
+.markup-list {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.markup-list .list-cell {
+    -fx-padding: 7 6 7 6;
+    -fx-background-radius: 7;
+}
+
+.markup-kind {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pm-text-muted;
+}
+
+.markup-excerpt {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -pm-text;
+}
+
+.markup-list .list-cell:selected .markup-excerpt, .markup-list .list-cell:selected .markup-kind {
+    -fx-text-fill: white;
+}
+
+/* The bar that appears on selected text */
+.markup-selection-bar {
+    -fx-background-color: -pm-surface;
+    -fx-background-radius: 9;
+    -fx-border-color: -pm-border-strong;
+    -fx-border-radius: 9;
+    -fx-padding: 4;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 12, 0, 0, 3);
+}
+
+.markup-selection-action {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-font-size: 12px;
+    -fx-padding: 5 10 5 10;
+}
+
+.markup-selection-action:hover {
+    -fx-background-color: -pm-hover;
+}
+
+.context-menu .danger-item .label {
+    -fx-text-fill: -pm-danger;
+}
+
+.segmented > .toggle-button:selected {
+    -fx-background-color: -pm-accent-soft;
+    -fx-text-fill: -pm-accent;
+    -fx-border-color: -pm-accent;
+    -fx-font-weight: bold;
+}

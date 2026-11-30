@@ -1,0 +1,5 @@
+/* Filter of the main window */
+
+.card .check-box {
+    -fx-font-weight: bold;
+}

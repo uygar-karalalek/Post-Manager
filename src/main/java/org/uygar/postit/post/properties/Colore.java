@@ -3,25 +3,29 @@ package org.uygar.postit.post.properties;
 import javafx.scene.paint.Color;
 import org.jetbrains.annotations.NotNull;
 
+/**
+ * Paper colors of the post-its: soft pastel tones with a matching dark ink,
+ * plus two deeper colors (blue, purple) written in white.
+ */
 public enum Colore {
 
-    ROSSO(1, Color.web("#fc4e4e"), "red", Color.web("#dcdee0")),
+    ROSSO(1, Color.web("#f4a09a"), "red", Color.web("#3b2322")),
 
-    ARANCIONE(2, Color.web("#fcba03"), "orange", Color.web("#34373b")),
+    ARANCIONE(2, Color.web("#f9c784"), "orange", Color.web("#3b2c17")),
 
-    GIALLO(3, Color.web("#f6d56a"),"yellow", Color.web("#34373b")),
+    GIALLO(3, Color.web("#f8e49a"),"yellow", Color.web("#3a3420")),
 
-    VERDE(4, Color.web("#88f58c"),"green", Color.web("#34373b")),
+    VERDE(4, Color.web("#bfe5b0"),"green", Color.web("#1f3321")),
 
-    CYAN(5, Color.web("#00ffe1"), "cyan", Color.web("#34373b")),
+    CYAN(5, Color.web("#a9e3da"), "cyan", Color.web("#173330")),
 
-    AZZURRO(6, Color.web("#81e5ff"),"lightBlue", Color.web("#34373b")),
+    AZZURRO(6, Color.web("#bfe3f5"),"lightBlue", Color.web("#1b2f3b")),
 
-    AZZURRO_SCURO(6, Color.web("#21bceb"),"darkCyan", Color.web("#34373b")),
+    AZZURRO_SCURO(6, Color.web("#8ec8ee"),"darkCyan", Color.web("#16293a")),
 
-    BLU(7, Color.web("#3854e0"),"blue", Color.WHITE),
+    BLU(7, Color.web("#5b78d6"),"blue", Color.WHITE),
 
-    VIOLA(8, Color.web("#623be3"), "purple", Color.WHITE);
+    VIOLA(8, Color.web("#8a6bd1"), "purple", Color.WHITE);
 
     public int colorId;
     public Color postItColor;

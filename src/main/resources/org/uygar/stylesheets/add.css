@@ -1,0 +1,5 @@
+/* "Nuovo post" dialog */
+
+.dialog-body .text-field {
+    -fx-font-size: 14px;
+}

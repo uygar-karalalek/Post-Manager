@@ -1,5 +1,7 @@
 package org.uygar.postit.data.properties;
 
+import org.uygar.postit.system.AppPaths;
+
 import java.io.*;
 import java.net.URISyntaxException;
 import java.net.URL;
@@ -82,26 +84,42 @@ public class PostManagerProperties {
         return this.properties.get(propertyName);
     }
 
-    public void storeProperties() {
+    public boolean getBooleanPropertyOr(String key, boolean orValue) {
+        String value = properties.getProperty(key);
+        return value == null ? orValue : Boolean.parseBoolean(value);
+    }
+
+    public int getIntPropertyOr(String key, int orValue) {
         try {
-            InputStream resourceAsStream = PostManagerProperties.class.getResourceAsStream(propPath);
+            return Integer.parseInt(properties.getProperty(key));
+        } catch (Exception e) {
+            return orValue;
+        }
+    }
 
-            OutputStream outputStream = new ByteArrayOutputStream();
-            resourceAsStream.transferTo(outputStream);
+    /**
+     * Where the properties are persisted: a writable file in the user
+     * configuration folder (the bundled resource is only used as default).
+     */
+    private Path userFile() {
+        return AppPaths.propertiesFile(Paths.get(propPath).getFileName().toString());
+    }
 
-          //  OutputStream output = new FileOutputStream(getClass().getResource(propPath).getPath());
+    public synchronized void storeProperties() {
+        try (OutputStream outputStream = Files.newOutputStream(userFile())) {
             properties.store(outputStream, "changed properties: " + LocalDateTime.now());
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
 
-    public void loadProperties() {
-        try {
-            InputStream resourceAsStream = PostManagerProperties.class.getResourceAsStream(propPath);
-            properties.load(resourceAsStream);
+    public synchronized void loadProperties() {
+        Path userFile = userFile();
+        try (InputStream inputStream = Files.exists(userFile) ?
+                Files.newInputStream(userFile) : PostManagerProperties.class.getResourceAsStream(propPath)) {
+            if (inputStream != null) properties.load(inputStream);
         } catch (IOException e) {
-            System.err.println("The file not already exists!");
+            System.err.println("Impossibile leggere " + userFile + ": " + e.getMessage());
         }
     }
 

@@ -33,6 +33,8 @@ public abstract class StatisticsChunkPane extends BorderPane implements Statisti
         this.charts = charts;
 
         this.parentPane.widthProperty().addListener(this::resizeChunkWidthOnParentWidthChange);
+        this.getStyleClass().add("stats-chunk");
+        this.topTitle.getStyleClass().add("chunk-title");
 
         initTitleSide();
         initChartSide();

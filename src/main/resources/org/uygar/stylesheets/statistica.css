@@ -1,0 +1,39 @@
+/* Usage statistics window */
+
+#titoloDati, #textDati {
+    -fx-fill: -pm-text;
+    -fx-font-weight: bold;
+}
+
+#hbox {
+    -fx-background-color: -pm-surface;
+    -fx-padding: 8 16 8 16;
+    -fx-spacing: 12;
+}
+
+#titleModificaDati {
+    -fx-text-fill: -pm-text;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.split-pane {
+    -fx-background-color: -pm-bg;
+    -fx-padding: 0;
+}
+
+.split-pane > .split-pane-divider {
+    -fx-background-color: -pm-border;
+    -fx-padding: 0 1 0 1;
+}
+
+.chart-series-line {
+    -fx-stroke: -pm-accent;
+    -fx-stroke-width: 2.5;
+}
+
+.chart-line-symbol, .chart-symbol {
+    -fx-background-color: -pm-accent;
+    -fx-background-radius: 6;
+    -fx-padding: 5;
+}
