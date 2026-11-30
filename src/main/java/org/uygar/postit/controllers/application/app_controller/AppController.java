@@ -157,8 +157,8 @@ public class AppController extends BaseController {
                 if (change.wasAdded() && !change.getAddedSubList().isEmpty())
                     added = change.getAddedSubList().get(change.getAddedSubList().size() - 1);
             }
-            // A new (or imported) post opens right away
-            if (added != null) postGrid.openPost(added);
+            // A new (or imported) post opens right away; one arriving from another device does not
+            if (added != null && !addingFromSync) postGrid.openPost(added);
             else if (postGrid.selected.get() != null && !postOrganizer.getPostList().contains(postGrid.selected.get()))
                 postGrid.noPostSelected();
         });
@@ -641,8 +641,155 @@ public class AppController extends BaseController {
     /** A connected service created post-its: show them in their post. */
     /** The phone changed documents: read the open boards again from the database. */
     public void reloadAfterSync() {
+        // posts created on another PC
+        java.util.Set<Integer> known = new java.util.HashSet<>();
+        postOrganizer.getPostList().forEach(p -> known.add(p.getId()));
+        java.util.List<Post> arrived = new java.util.ArrayList<>();
+        new org.uygar.postit.data.structures.PostContainerOrganizer(dataMiner).getPostList()
+                .forEach(p -> { if (!known.contains(p.getId())) arrived.add(p); });
+        if (!arrived.isEmpty()) {
+            addingFromSync = true;
+            try {
+                arrived.forEach(postOrganizer::add);
+            } finally {
+                addingFromSync = false;
+            }
+        }
         workspaces.values().forEach(workspace -> workspace.postItGrid.reload());
         postGrid.refreshCounts(dataMiner);
+    }
+
+    private boolean addingFromSync;
+
+    /** Pairs this PC with another PC running Post Manager, or shows the PCs already paired. */
+    @FXML
+    public void onConnectPc() {
+        java.util.Optional<org.uygar.postit.sync.PcSync> sync = org.uygar.postit.sync.PcSync.get();
+        if (sync.isEmpty()) {
+            Dialogs.error(getStage(), "Sincronizzazione non disponibile", "Il database non permette la sincronizzazione tra PC.");
+            return;
+        }
+        java.util.List<org.uygar.postit.sync.PcSync.Peer> peers = sync.get().peers();
+        if (peers.isEmpty()) {
+            pairPc(sync.get());
+            return;
+        }
+        StringBuilder text = new StringBuilder();
+        for (org.uygar.postit.sync.PcSync.Peer peer : peers)
+            text.append("• ").append(peer.name).append(" (").append(peer.address).append(")\n   ")
+                    .append(peer.lastResult.isEmpty() ? "non ancora sincronizzato in questa sessione" : peer.lastResult).append("\n");
+        text.append("\nSi sincronizza da solo ogni minuto quando i PC sono sulla stessa rete. "
+                + "Se un documento è cambiato su entrambi, li tieni tutti e due (uno con \"(da NOME)\" nel titolo). "
+                + "Un documento aperto aspetta di essere chiuso.");
+        javafx.scene.control.ButtonType now = new javafx.scene.control.ButtonType("Sincronizza ora", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        javafx.scene.control.ButtonType another = new javafx.scene.control.ButtonType("Collega un altro PC", javafx.scene.control.ButtonBar.ButtonData.OTHER);
+        javafx.scene.control.ButtonType forget = new javafx.scene.control.ButtonType("Scollega", javafx.scene.control.ButtonBar.ButtonData.LEFT);
+        javafx.scene.control.Alert alert = Dialogs.build(javafx.scene.control.Alert.AlertType.INFORMATION, getStage(),
+                "Altri PC", "PC collegati", text.toString());
+        alert.getButtonTypes().setAll(now, another, forget, javafx.scene.control.ButtonType.CLOSE);
+        javafx.scene.control.ButtonType choice = alert.showAndWait().orElse(javafx.scene.control.ButtonType.CLOSE);
+        if (choice == now) {
+            runInBackground("Sincronizzazione", () -> String.join("\n", sync.get().syncAll()));
+        } else if (choice == another) {
+            pairPc(sync.get());
+        } else if (choice == forget) {
+            if (Dialogs.confirmDanger(getStage(), "Scollegare gli altri PC?",
+                    "Questo PC smette di sincronizzarsi con " + peers.size() + (peers.size() == 1 ? " PC" : " PC")
+                            + ". I documenti restano dove sono, su tutti e due.", "Scollega"))
+                try {
+                    for (org.uygar.postit.sync.PcSync.Peer peer : peers) sync.get().forget(peer);
+                } catch (Exception e) {
+                    Dialogs.error(getStage(), "Non riuscito", e.getMessage());
+                }
+        }
+    }
+
+    private void pairPc(org.uygar.postit.sync.PcSync sync) {
+        javafx.scene.control.Dialog<javafx.scene.control.ButtonType> dialog = new javafx.scene.control.Dialog<>();
+        dialog.initOwner(getStage());
+        dialog.setTitle("Collega un altro PC");
+        dialog.setHeaderText("Sincronizza i documenti con un altro PC sulla stessa rete");
+        javafx.scene.control.ComboBox<String> address = new javafx.scene.control.ComboBox<>();
+        address.setEditable(true);
+        address.setPromptText("cerco i PC sulla rete...");
+        address.setMaxWidth(Double.MAX_VALUE);
+        javafx.scene.control.TextField code = new javafx.scene.control.TextField();
+        code.setPromptText("123 456");
+        javafx.scene.control.Label help = new javafx.scene.control.Label(
+                "Sull'altro PC apri File › Collega il telefono... : ti mostra un codice di 6 cifre. Scrivilo qui.\n"
+                        + "L'altro PC deve avere questa versione di Post Manager e la porta " + org.uygar.postit.sync.SyncServer.PORT
+                        + " aperta nel firewall.");
+        help.setWrapText(true);
+        help.setMaxWidth(440);
+        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.add(new javafx.scene.control.Label("PC:"), 0, 0);
+        grid.add(address, 1, 0);
+        grid.add(new javafx.scene.control.Label("Codice:"), 0, 1);
+        grid.add(code, 1, 1);
+        grid.add(help, 0, 2, 2, 1);
+        javafx.scene.layout.GridPane.setHgrow(address, javafx.scene.layout.Priority.ALWAYS);
+        dialog.getDialogPane().setContent(grid);
+        javafx.scene.control.ButtonType connect = new javafx.scene.control.ButtonType("Collega", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().setAll(connect, javafx.scene.control.ButtonType.CANCEL);
+        Dialogs.style(dialog.getDialogPane());
+        java.util.Map<String, String> found = new java.util.LinkedHashMap<>();
+        Thread search = new Thread(() -> {
+            java.util.List<org.uygar.postit.sync.PcSync.Found> list = org.uygar.postit.sync.PcSync.discover();
+            javafx.application.Platform.runLater(() -> {
+                list.forEach(f -> found.put(f.toString(), f.address));
+                address.getItems().setAll(found.keySet());
+                if (!list.isEmpty() && (address.getEditor().getText() == null || address.getEditor().getText().isBlank()))
+                    address.getSelectionModel().selectFirst();
+                address.setPromptText(list.isEmpty() ? "nessun PC trovato: scrivi il suo indirizzo (es. 192.168.1.20)" : "scegli o scrivi l'indirizzo");
+            });
+        }, "cerca-pc");
+        search.setDaemon(true);
+        search.start();
+        javafx.application.Platform.runLater(code::requestFocus);
+        if (dialog.showAndWait().orElse(javafx.scene.control.ButtonType.CANCEL) != connect) return;
+        String typed = address.getEditor().getText() == null ? "" : address.getEditor().getText().strip();
+        String target = found.getOrDefault(typed, typed);
+        String digits = code.getText() == null ? "" : code.getText().replaceAll("\\s", "");
+        if (target.isEmpty() || !digits.matches("\\d{6}")) {
+            Dialogs.error(getStage(), "Mancano dei dati", "Scegli il PC (o scrivi il suo indirizzo) e scrivi il codice di 6 cifre.");
+            return;
+        }
+        runInBackground("Collegamento", () -> {
+            org.uygar.postit.sync.PcSync.Peer peer = sync.pair(target, digits);
+            return "Collegato a " + peer.name + ". I documenti si sincronizzano adesso e poi ogni minuto.";
+        });
+    }
+
+    private interface Job {
+        String run() throws Exception;
+    }
+
+    /** Runs a network job off the JavaFX thread and shows how it went. */
+    private void runInBackground(String what, Job job) {
+        Thread thread = new Thread(() -> {
+            String message;
+            boolean ok;
+            try {
+                message = job.run();
+                ok = true;
+            } catch (Exception e) {
+                message = e.getMessage() == null ? e.toString() : e.getMessage();
+                if (e instanceof java.net.ConnectException || e instanceof java.net.http.HttpConnectTimeoutException)
+                    message = "L'altro PC non risponde. È acceso, con Post Manager aperto, sulla stessa rete e con la porta "
+                            + org.uygar.postit.sync.SyncServer.PORT + " aperta nel firewall?";
+                ok = false;
+            }
+            String text = message;
+            boolean success = ok;
+            javafx.application.Platform.runLater(() -> {
+                if (success) Dialogs.info(getStage(), what + " fatta", text);
+                else Dialogs.error(getStage(), what + " non riuscita", text);
+            });
+        }, "sync-pc-manuale");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     /** Pairs the Android app: shows a code to type on the phone. */
@@ -661,7 +808,8 @@ public class AppController extends BaseController {
                 + "\n\nIl telefono e il PC devono essere sulla stessa rete (lo stesso WiFi o l'hotspot del telefono). "
                 + "Il telefono trova il PC da solo; se non lo trova, scrivi uno di questi indirizzi: "
                 + String.join(", ", org.uygar.postit.sync.SyncServer.addresses())
-                + "\n\nTelefoni già collegati: " + (phones.isEmpty() ? "nessuno" : String.join(", ", phones))
+                + "\n\nPer un altro PC: su quel PC scegli File › Collega un altro PC... e scrivi lo stesso codice."
+                + "\n\nTelefoni e PC già collegati: " + (phones.isEmpty() ? "nessuno" : String.join(", ", phones))
                 + (server.get().lastContact().isEmpty() ? "" : "\nUltima sincronizzazione: " + server.get().lastContact());
         javafx.scene.control.ButtonType forget = new javafx.scene.control.ButtonType("Scollega i telefoni",
                 javafx.scene.control.ButtonBar.ButtonData.LEFT);

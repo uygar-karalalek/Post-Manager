@@ -68,6 +68,7 @@
                         </MenuItem>
                         <SeparatorMenuItem />
                         <MenuItem mnemonicParsing="false" onAction="#onConnectPhone" text="Collega il telefono..." />
+                        <MenuItem mnemonicParsing="false" onAction="#onConnectPc" text="Collega un altro PC..." />
                         <MenuItem mnemonicParsing="false" onAction="#onSettings" text="Impostazioni...">
                            <accelerator><KeyCodeCombination alt="UP" code="COMMA" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
                         </MenuItem>

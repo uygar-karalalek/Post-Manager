@@ -36,8 +36,9 @@ import java.util.function.Predicate;
  */
 public final class SyncServer {
 
-    public static final int PORT = 47800, DISCOVERY_PORT = 47801, PROTOCOL = 1;
-    private static final String STAMP = "strftime('%Y-%m-%dT%H:%M:%f','now')";
+    public static final int PORT = Integer.getInteger("postmanager.sync.port", 47800),
+            DISCOVERY_PORT = Integer.getInteger("postmanager.sync.discovery", 47801), PROTOCOL = 1;
+    static final String STAMP = "strftime('%Y-%m-%dT%H:%M:%f','now')";
     private static final Gson GSON = new Gson();
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -96,7 +97,7 @@ public final class SyncServer {
 
     // ------------------------------------------------------------------ database
 
-    private Connection connect() throws SQLException {
+    Connection connect() throws SQLException {
         Connection connection = DriverManager.getConnection("jdbc:sqlite:" + AppPaths.databaseFile().toAbsolutePath());
         try (Statement statement = connection.createStatement()) {
             statement.execute("PRAGMA busy_timeout = 10000");
@@ -127,16 +128,16 @@ public final class SyncServer {
         }
     }
 
-    private static String now(Connection connection) throws SQLException {
+    static String now(Connection connection) throws SQLException {
         try (Statement s = connection.createStatement(); ResultSet r = s.executeQuery("SELECT " + STAMP)) {
             return r.getString(1);
         }
     }
 
-    private static final String[] FIELDS = {"creationDate", "postId", "title", "text", "document", "colore", "endDate",
+    static final String[] FIELDS = {"creationDate", "postId", "title", "text", "document", "colore", "endDate",
             "done", "priority", "reminder", "modified"};
 
-    private static JsonObject row(ResultSet r) throws SQLException {
+    static JsonObject row(ResultSet r) throws SQLException {
         JsonObject item = new JsonObject();
         item.addProperty("creationDate", r.getString("creationDate"));
         item.addProperty("postId", r.getInt("postId"));
@@ -202,6 +203,8 @@ public final class SyncServer {
             connection.setAutoCommit(false);
             try {
                 int fallbackPost = firstPost(connection);
+                String from = string(body, "from"); // another PC: its name; the phone sends nothing
+                String suffix = from == null || from.isBlank() ? " (dal telefono)" : " (da " + from.strip() + ")";
                 for (JsonElement element : array(body, "items")) {
                     JsonObject item = element.getAsJsonObject();
                     String key = string(item, "creationDate");
@@ -213,14 +216,14 @@ public final class SyncServer {
                         for (String field : FIELDS)
                             if (!field.equals("modified") && !item.has(field)) item.add(field, current.get(field));
                     if (current == null) {
-                        insert(connection, item, key, validPost(connection, item, fallbackPost)); // new, or deleted on the PC meanwhile: kept
+                        insert(connection, item, key, postFor(connection, item, fallbackPost)); // new, or deleted on the PC meanwhile: kept
                         applied++;
                         result(results, key, "salvato", find(connection, key));
                     } else if (sameContent(current, item)) {
                         applied++;
                         result(results, key, "salvato", current);
                     } else if (Objects.equals(string(current, "modified"), base) && !openOnPc.test(key)) {
-                        update(connection, item, key, validPost(connection, item, fallbackPost));
+                        update(connection, item, key, postFor(connection, item, fallbackPost));
                         applied++;
                         result(results, key, "salvato", find(connection, key));
                     } else {
@@ -228,8 +231,8 @@ public final class SyncServer {
                         while (find(connection, copyKey) != null) copyKey = LocalDateTime.now().plusNanos(RANDOM.nextInt(1000) * 1000L).toString();
                         JsonObject copy = item.deepCopy();
                         String title = string(item, "title") == null ? "" : string(item, "title");
-                        copy.addProperty("title", (title + " (dal telefono)").strip());
-                        insert(connection, copy, copyKey, validPost(connection, item, fallbackPost));
+                        copy.addProperty("title", (title + suffix).strip());
+                        insert(connection, copy, copyKey, postFor(connection, item, fallbackPost));
                         copies++;
                         // The phone takes the PC's version of this one, and gets its own text back as the copy
                         result(results, key, "copia", current);
@@ -275,33 +278,80 @@ public final class SyncServer {
         results.add(result);
     }
 
-    private static Iterable<JsonElement> array(JsonObject body, String name) {
+    static Iterable<JsonElement> array(JsonObject body, String name) {
         return body.has(name) && body.get(name).isJsonArray() ? body.getAsJsonArray(name) : new JsonArray();
     }
 
-    private static String string(JsonObject object, String name) {
+    static String string(JsonObject object, String name) {
         JsonElement value = object.get(name);
         return value == null || value.isJsonNull() ? null : value.getAsString();
     }
 
-    private static boolean sameContent(JsonObject a, JsonObject b) {
+    static boolean sameContent(JsonObject a, JsonObject b) {
         for (String field : new String[]{"title", "text", "document", "colore", "endDate", "done", "priority", "postId"})
             if (!Objects.equals(string(a, field), string(b, field))) return false;
         return true;
     }
 
-    private static JsonObject find(Connection connection, String key) throws SQLException {
+    static JsonObject find(Connection connection, String key) throws SQLException {
         try (PreparedStatement p = connection.prepareStatement("SELECT " + String.join(", ", FIELDS) + " FROM postit WHERE creationDate = ?")) {
             p.setString(1, key);
+            JsonObject item;
             try (ResultSet r = p.executeQuery()) {
-                return r.next() ? row(r) : null;
+                if (!r.next()) return null;
+                item = row(r);
+            }
+            // the post's name too: another PC has different ids for the same post
+            item.addProperty("postName", postName(connection, item.get("postId").getAsInt()));
+            return item;
+        }
+    }
+
+    static int firstPost(Connection connection) throws SQLException {
+        try (Statement s = connection.createStatement(); ResultSet r = s.executeQuery("SELECT min(id) FROM post")) {
+            return r.next() ? r.getInt(1) : 1;
+        }
+    }
+
+    /** A PC sends the post's name (ids differ between PCs): found, or created with that name. */
+    private static int postFor(Connection connection, JsonObject item, int fallback) throws SQLException {
+        String name = string(item, "postName");
+        if (name == null || name.isBlank()) return validPost(connection, item, fallback);
+        return postByName(connection, name.strip());
+    }
+
+    /** The post with this name, created if missing. */
+    static int postByName(Connection connection, String name) throws SQLException {
+        try (PreparedStatement p = connection.prepareStatement("SELECT id FROM post WHERE name = ?")) {
+            p.setString(1, name);
+            try (ResultSet r = p.executeQuery()) {
+                if (r.next()) return r.getInt(1);
+            }
+        }
+        String created = LocalDateTime.now().toString();
+        try (PreparedStatement p = connection.prepareStatement(
+                "INSERT INTO post (name, sort, creationDate, lastModifiedDate) VALUES (?, 'DATE_AND_UNDONE', ?, ?)",
+                Statement.RETURN_GENERATED_KEYS)) {
+            p.setString(1, name);
+            p.setString(2, created);
+            p.setString(3, created);
+            p.executeUpdate();
+        }
+        try (PreparedStatement p = connection.prepareStatement("SELECT id FROM post WHERE name = ?")) {
+            p.setString(1, name);
+            try (ResultSet r = p.executeQuery()) {
+                r.next();
+                return r.getInt(1);
             }
         }
     }
 
-    private static int firstPost(Connection connection) throws SQLException {
-        try (Statement s = connection.createStatement(); ResultSet r = s.executeQuery("SELECT min(id) FROM post")) {
-            return r.next() ? r.getInt(1) : 1;
+    static String postName(Connection connection, int id) throws SQLException {
+        try (PreparedStatement p = connection.prepareStatement("SELECT name FROM post WHERE id = ?")) {
+            p.setInt(1, id);
+            try (ResultSet r = p.executeQuery()) {
+                return r.next() ? r.getString(1) : null;
+            }
         }
     }
 
@@ -330,7 +380,7 @@ public final class SyncServer {
         }
     }
 
-    private static void insert(Connection connection, JsonObject item, String key, int postId) throws SQLException {
+    static void insert(Connection connection, JsonObject item, String key, int postId) throws SQLException {
         try (PreparedStatement p = connection.prepareStatement("INSERT INTO postit (priority, colore, postId, creationDate, text, "
                 + "endDate, title, done, reminder, reminderSent, document) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)")) {
             p.setInt(1, intOr(item, "priority", 0));
@@ -347,7 +397,7 @@ public final class SyncServer {
         }
     }
 
-    private static void update(Connection connection, JsonObject item, String key, int postId) throws SQLException {
+    static void update(Connection connection, JsonObject item, String key, int postId) throws SQLException {
         try (PreparedStatement p = connection.prepareStatement("UPDATE postit SET priority = ?, colore = ?, postId = ?, text = ?, "
                 + "endDate = ?, title = ?, done = ?, document = ?, modified = " + STAMP + " WHERE creationDate = ?")) {
             p.setInt(1, intOr(item, "priority", 0));
@@ -421,11 +471,28 @@ public final class SyncServer {
         return found;
     }
 
-    private static String hostName() {
+    static String hostName() {
         try {
             return InetAddress.getLocalHost().getHostName();
         } catch (UnknownHostException e) {
             return "PC";
+        }
+    }
+
+    /** A random id of this installation, so another PC recognises it when its address changes. */
+    static synchronized String instanceId() {
+        Path file = AppPaths.configDir().resolve("id-pc.txt");
+        try {
+            if (Files.exists(file)) {
+                String id = Files.readString(file, StandardCharsets.UTF_8).strip();
+                if (!id.isEmpty()) return id;
+            }
+            String id = UUID.randomUUID().toString();
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, id, StandardCharsets.UTF_8);
+            return id;
+        } catch (IOException e) {
+            return hostName();
         }
     }
 
@@ -464,6 +531,7 @@ public final class SyncServer {
             hello.addProperty("app", "post-manager");
             hello.addProperty("protocol", PROTOCOL);
             hello.addProperty("name", hostName());
+            hello.addProperty("id", instanceId());
             send(exchange, 200, hello);
             return;
         }

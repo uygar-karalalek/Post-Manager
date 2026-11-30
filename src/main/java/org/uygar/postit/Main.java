@@ -192,7 +192,7 @@ public class Main extends Application {
         reminderService.start();
         startIntegrations();
         // The Android app syncs over the local network (File › Collega il telefono...)
-        org.uygar.postit.sync.SyncServer.start(new org.uygar.postit.sync.SyncServer.Listener() {
+        org.uygar.postit.sync.SyncServer.Listener syncListener = new org.uygar.postit.sync.SyncServer.Listener() {
             @Override
             public void onChangedByPhone() {
                 if (appController != null) appController.reloadAfterSync();
@@ -203,7 +203,10 @@ public class Main extends Application {
             public boolean isOpenInEditor(String creationDate) {
                 return org.uygar.postit.controllers.post.document.DocumentEditor.isOpen(creationDate);
             }
-        });
+        };
+        org.uygar.postit.sync.SyncServer.start(syncListener);
+        // ...and with other PCs (File › Collega un altro PC...)
+        org.uygar.postit.sync.PcSync.start(syncListener);
 
         Thread desktopThread = new Thread(this::integrateWithDesktop, "desktop-integration");
         desktopThread.setDaemon(true);
@@ -310,6 +313,7 @@ public class Main extends Application {
         } catch (Exception e) {
             System.err.println("Backup alla chiusura non riuscito: " + e);
         }
+        org.uygar.postit.sync.PcSync.stopAll();
         org.uygar.postit.sync.SyncServer.stopAll();
         if (reminderService != null) reminderService.stop();
         if (integrationService != null) integrationService.stop();
