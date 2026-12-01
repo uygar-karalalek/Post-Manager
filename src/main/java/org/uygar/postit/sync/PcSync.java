@@ -45,6 +45,8 @@ public final class PcSync {
     public static final class Peer {
         public final String id;
         public String name, address, token, since = "", lastResult = "";
+        /** This PC has given the other PC a way to sync with it too (so both can start a sync). */
+        boolean back;
 
         Peer(String id) {
             this.id = id;
@@ -96,7 +98,7 @@ public final class PcSync {
             thread.setDaemon(true);
             return thread;
         });
-        sync.timer.scheduleWithFixedDelay(sync::syncAllQuietly, 15, 60, TimeUnit.SECONDS);
+        sync.timer.scheduleWithFixedDelay(sync::syncAllQuietly, 10, 20, TimeUnit.SECONDS);
         instance = sync;
     }
 
@@ -129,6 +131,7 @@ public final class PcSync {
                 case "address": peer.address = value; break;
                 case "token": peer.token = value; break;
                 case "since": peer.since = value; break;
+                case "back": peer.back = "true".equals(value); break;
                 default:
             }
         }
@@ -142,6 +145,7 @@ public final class PcSync {
             p.setProperty("pc." + peer.id + ".address", peer.address);
             p.setProperty("pc." + peer.id + ".token", peer.token);
             p.setProperty("pc." + peer.id + ".since", peer.since == null ? "" : peer.since);
+            p.setProperty("pc." + peer.id + ".back", Boolean.toString(peer.back));
         }
         Files.createDirectories(file.getParent());
         Path temp = file.resolveSibling(file.getFileName() + ".tmp");
@@ -193,6 +197,63 @@ public final class PcSync {
         }
         new Thread(this::syncAllQuietly, "sync-pc-primo").start();
         return peer;
+    }
+
+    /**
+     * The other PC paired with this one and gave it a token for its own sync server ({@code /api/back}):
+     * from now on this PC syncs with it too, so a sync can start from either PC.
+     */
+    public void addFromBack(String id, String name, String address, String token) throws IOException {
+        if (id == null || token == null || address == null || id.equals(SyncServer.instanceId())) return;
+        synchronized (this) {
+            Peer peer = peers.computeIfAbsent(id, Peer::new);
+            peer.name = name == null || name.isBlank() ? "PC" : name;
+            peer.address = address;
+            peer.token = token;
+            peer.back = true; // it already syncs with us: nothing to send back
+            store();
+        }
+        if (timer != null) timer.execute(this::syncAllQuietly);
+    }
+
+    /** Gives the other PC a token for this PC's server, once, so it can start syncs too. */
+    private void offerBack(Peer peer) {
+        if (peer.back) return;
+        Optional<SyncServer> server = SyncServer.get();
+        if (server.isEmpty()) return;
+        try {
+            JsonObject body = new JsonObject();
+            body.addProperty("id", SyncServer.instanceId());
+            body.addProperty("name", SyncServer.hostName());
+            body.addProperty("port", SyncServer.PORT);
+            body.addProperty("token", server.get().issueToken(peer.name + " (PC)"));
+            post(peer.address, "/api/back", peer.token, body, 10);
+            synchronized (this) {
+                peer.back = true;
+                store();
+            }
+        } catch (Exception e) {
+            if (e.getMessage() != null && e.getMessage().contains("?")) // older version without /api/back
+                synchronized (this) {
+                    peer.back = true;
+                }
+        }
+    }
+
+    /** "Sincronizza" buttons: syncs now off the JavaFX thread, then tells how it went (on the JavaFX thread). */
+    public static void syncNow(java.util.function.BiConsumer<Boolean, String> done) {
+        Optional<PcSync> sync = get();
+        if (sync.isEmpty() || sync.get().peers().isEmpty()) {
+            done.accept(false, "Questo PC non è collegato a un altro PC: scegli File › Collega un altro PC...");
+            return;
+        }
+        Thread thread = new Thread(() -> {
+            List<String> lines = sync.get().syncAll();
+            boolean ok = lines.stream().noneMatch(l -> l.contains("non raggiungibile"));
+            Platform.runLater(() -> done.accept(ok, String.join("\n", lines)));
+        }, "sync-pc-ora");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     // ------------------------------------------------------------------ discovery
@@ -281,6 +342,7 @@ public final class PcSync {
                 if (!relocate(peer)) throw e; // its address changed? look for it on the network
                 remote = get(peer.address, "/api/changes?since=" + URLEncoder.encode(peer.since, StandardCharsets.UTF_8), peer.token, 120);
             }
+            offerBack(peer);
             Map<Integer, String> remotePosts = new HashMap<>();
             for (JsonElement e : SyncServer.array(remote, "posts")) {
                 JsonObject p = e.getAsJsonObject();
@@ -291,6 +353,7 @@ public final class PcSync {
             boolean skipped = false;
             Map<String, String> sent = new HashMap<>(); // key -> local "modified" it had when sent
             JsonArray pushItems = new JsonArray(), pushDeleted = new JsonArray();
+            Set<String> open;
 
             try (Connection c = connect()) {
                 c.setAutoCommit(false);
@@ -302,7 +365,7 @@ public final class PcSync {
                 for (JsonElement e : SyncServer.array(remote, "items")) candidates.add(SyncServer.string(e.getAsJsonObject(), "creationDate"));
                 for (JsonElement e : SyncServer.array(remote, "deleted")) candidates.add(e.getAsString());
                 candidates.addAll(local.keySet());
-                Set<String> open = openHere(candidates);
+                open = openHere(candidates);
 
                 try {
                     // 1. what changed on the other PC
@@ -373,10 +436,7 @@ public final class PcSync {
                     String[] s = state.get(key);
                     String lMod = SyncServer.string(l, "modified");
                     if (s != null && Objects.equals(s[1], lMod)) continue;
-                    if (open.contains(key)) {
-                        skipped = true;
-                        continue;
-                    }
+                    // sent even if open here: what is sent is what was saved; only receiving into an open document waits
                     JsonObject item = l.deepCopy();
                     item.remove("modified");
                     item.addProperty("base", s == null ? null : s[0]);
@@ -423,10 +483,15 @@ public final class PcSync {
                             JsonObject l = SyncServer.find(c, key);
                             if (sent.containsKey(key) && l != null && !Objects.equals(sent.get(key), SyncServer.string(l, "modified")))
                                 continue; // edited here again meanwhile: sorted out next time, nothing overwritten
+                            boolean differs = l != null && !SyncServer.sameContent(l, withLocalPost(c, item, remotePosts));
+                            if (differs && open.contains(key)) {
+                                skipped = true; // open here: its new version comes in once it is closed
+                                continue;
+                            }
                             if (l == null) {
                                 SyncServer.insert(c, item, key, localPost(c, item, remotePosts));
                                 received++;
-                            } else if (!SyncServer.sameContent(l, withLocalPost(c, item, remotePosts))) {
+                            } else if (differs) {
                                 // the other PC kept its version; ours came back as a copy with another key
                                 SyncServer.update(c, item, key, localPost(c, item, remotePosts));
                                 received++;

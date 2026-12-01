@@ -82,6 +82,9 @@ public class DocumentEditor {
     private final Label counter = new Label();
     private final FindBar findBar = new FindBar(this::webView, this::focusPage);
     private static final String FULL_PAGE = "document_full_page";
+    private static final String DARK_PAGE = "document_dark", AMBIENT_OFF = "document_ambient_off";
+    private final ToggleButton darkPage = new ToggleButton("☾ Scuro");
+    private final ToggleButton ambient = new ToggleButton("✦ Sfondo");
     private final ToggleButton fullPage = new ToggleButton("Pagina intera");
     private static final double MIN_ZOOM = 0.5, MAX_ZOOM = 3, ZOOM_STEP = 0.1;
     // The zoom chosen last time is kept for the next document
@@ -553,6 +556,8 @@ public class DocumentEditor {
         save.setTooltip(new Tooltip("Salva il documento (Ctrl+Invio o Ctrl+S)"));
         save.setOnAction(e -> save());
 
+        Button sync = toolbarButton("⟳ Sincronizza", "Salva e sincronizza subito con l'altro PC", this::saveAndSync);
+
         Button image = toolbarButton("Immagine", "Inserisci un'immagine dal computer (Ctrl+Shift+I), oppure incollala con Ctrl+V o trascinala nel documento", this::insertImage);
         Button table = toolbarButton("Tabella", "Inserisci una tabella (Ctrl+Shift+T)", this::insertTable);
         Button link = toolbarButton("Link", "Inserisci un link (Ctrl+K)", this::insertLink);
@@ -568,7 +573,21 @@ public class DocumentEditor {
         fullPage.setOnAction(e -> setFullPage(fullPage.isSelected()));
         Button fullScreen = toolbarButton("⛶ Schermo intero", "Schermo intero (F11, Esc per uscire)",
                 () -> WindowModes.toggleFullScreen(stage));
-        HBox view = new HBox(fullPage, fullScreen);
+        darkPage.setTooltip(new Tooltip("Pagina scura, per scrivere la sera"));
+        darkPage.setFocusTraversable(false);
+        darkPage.setSelected(WindowModes.getBoolean(DARK_PAGE));
+        darkPage.setOnAction(e -> {
+            WindowModes.putBoolean(DARK_PAGE, darkPage.isSelected());
+            applyFullPage();
+        });
+        ambient.setTooltip(new Tooltip("Forme colorate e sfumate che si muovono piano ai lati del foglio"));
+        ambient.setFocusTraversable(false);
+        ambient.setSelected(!WindowModes.getBoolean(AMBIENT_OFF));
+        ambient.setOnAction(e -> {
+            WindowModes.putBoolean(AMBIENT_OFF, !ambient.isSelected());
+            applyFullPage();
+        });
+        HBox view = new HBox(fullPage, darkPage, ambient, fullScreen);
         view.getStyleClass().add("segmented");
 
         Button print = toolbarButton("Stampa...", "Stampa o salva come PDF (Ctrl+P)", this::print);
@@ -578,7 +597,7 @@ public class DocumentEditor {
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox toolbar = new HBox(10, swatch, name, spacer, view, insertLabel, insert, importButton, export, print, save);
+        HBox toolbar = new HBox(10, swatch, name, spacer, view, insertLabel, insert, importButton, export, print, sync, save);
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.getStyleClass().add("document-toolbar");
         return toolbar;
@@ -695,6 +714,18 @@ public class DocumentEditor {
         return true;
     }
 
+    private void saveAndSync() {
+        if (!save()) return;
+        notice("Sincronizzazione...", Long.MAX_VALUE);
+        org.uygar.postit.sync.PcSync.syncNow((ok, text) -> {
+            if (ok) notice("Salvato e sincronizzato alle " + LocalTime.now().format(TIME), 15_000);
+            else {
+                notice("Sincronizzazione non riuscita", 15_000);
+                Dialogs.error(stage, "Sincronizzazione non riuscita", text);
+            }
+        });
+    }
+
     private boolean confirmClose() {
         if (!isDirty() || (lastSavedBody == null && DocumentHtml.isEmpty(currentBody()))) return true;
         ButtonType saveButton = new ButtonType("Salva", ButtonBar.ButtonData.YES);
@@ -761,7 +792,11 @@ public class DocumentEditor {
         boolean on = fullPage.isSelected();
         webView().ifPresent(view -> {
             try {
-                view.getEngine().executeScript("document.documentElement.classList." + (on ? "add" : "remove") + "('full-page')");
+                view.getEngine().executeScript("(function(c){"
+                        + "c." + (on ? "add" : "remove") + "('full-page');"
+                        + "c." + (darkPage.isSelected() ? "add" : "remove") + "('dark');"
+                        + "c." + (ambient.isSelected() ? "add" : "remove") + "('ambient');"
+                        + "})(document.documentElement.classList)");
             } catch (RuntimeException ignored) {
                 // The page is still loading: the load listener applies it
             }

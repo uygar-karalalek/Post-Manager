@@ -53,6 +53,8 @@ public class PostController extends BaseController {
     @FXML
     public Button newPostItButton;
     @FXML
+    public Button syncButton;
+    @FXML
     public ComboBox<Sort> quickSortBox;
     @FXML
     public ToggleButton cardsViewButton, listViewButton;
@@ -122,6 +124,24 @@ public class PostController extends BaseController {
     public static void openPostItController(PostItViewer postIt, PostItGridViewer postItGrid) {
         PostItCreator loader = new PostItCreator(postIt, postItGrid);
         loader.load();
+    }
+
+    @FXML
+    public void onSyncNow() {
+        syncButton.setDisable(true);
+        syncButton.setText("⟳ Sincronizzo...");
+        org.uygar.postit.sync.PcSync.syncNow((ok, text) -> {
+            syncButton.setDisable(false);
+            syncButton.setText(ok ? "✓ Sincronizzato" : "⟳ Sincronizza");
+            syncButton.setTooltip(new Tooltip(text));
+            if (!ok) org.uygar.postit.controllers.application.utils.Dialogs.error(
+                    syncButton.getScene() == null ? null : syncButton.getScene().getWindow(), "Sincronizzazione non riuscita", text);
+            else {
+                javafx.animation.PauseTransition back = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(4));
+                back.setOnFinished(e -> syncButton.setText("⟳ Sincronizza"));
+                back.play();
+            }
+        });
     }
 
     @FXML

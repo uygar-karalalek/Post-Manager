@@ -30,6 +30,9 @@
                   <Label fx:id="postSummary" styleClass="muted" />
                </children>
             </VBox>
+            <Button fx:id="syncButton" mnemonicParsing="false" onAction="#onSyncNow" text="⟳ Sincronizza">
+               <tooltip><Tooltip text="Sincronizza subito tutti i documenti con l'altro PC" /></tooltip>
+            </Button>
             <Button fx:id="newPostItButton" mnemonicParsing="false" onAction="#onAggiungi" styleClass="accent" text="+  Nuovo documento">
                <tooltip><Tooltip text="Ctrl+N" /></tooltip>
             </Button>

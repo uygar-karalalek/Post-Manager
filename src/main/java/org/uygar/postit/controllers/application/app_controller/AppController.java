@@ -678,9 +678,9 @@ public class AppController extends BaseController {
         for (org.uygar.postit.sync.PcSync.Peer peer : peers)
             text.append("• ").append(peer.name).append(" (").append(peer.address).append(")\n   ")
                     .append(peer.lastResult.isEmpty() ? "non ancora sincronizzato in questa sessione" : peer.lastResult).append("\n");
-        text.append("\nSi sincronizza da solo ogni minuto quando i PC sono sulla stessa rete. "
+        text.append("\nSi sincronizza da solo ogni 20 secondi quando i PC sono sulla stessa rete. "
                 + "Se un documento è cambiato su entrambi, li tieni tutti e due (uno con \"(da NOME)\" nel titolo). "
-                + "Un documento aperto aspetta di essere chiuso.");
+                + "Un documento aperto qui riceve le modifiche dall'altro PC quando lo chiudi.");
         javafx.scene.control.ButtonType now = new javafx.scene.control.ButtonType("Sincronizza ora", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
         javafx.scene.control.ButtonType another = new javafx.scene.control.ButtonType("Collega un altro PC", javafx.scene.control.ButtonBar.ButtonData.OTHER);
         javafx.scene.control.ButtonType forget = new javafx.scene.control.ButtonType("Scollega", javafx.scene.control.ButtonBar.ButtonData.LEFT);
@@ -758,7 +758,7 @@ public class AppController extends BaseController {
         }
         runInBackground("Collegamento", () -> {
             org.uygar.postit.sync.PcSync.Peer peer = sync.pair(target, digits);
-            return "Collegato a " + peer.name + ". I documenti si sincronizzano adesso e poi ogni minuto.";
+            return "Collegato a " + peer.name + ". I documenti si sincronizzano adesso e poi ogni 20 secondi.";
         });
     }
 

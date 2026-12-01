@@ -439,6 +439,18 @@ public final class SyncServer {
         return pairingCode;
     }
 
+    /** A token for another PC (given to it when this PC pairs with it, see PcSync.offerBack). */
+    public String issueToken(String device) throws IOException {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        String token = HexFormat.of().formatHex(bytes);
+        synchronized (this) {
+            tokens.setProperty(token, device);
+            storeTokens();
+        }
+        return token;
+    }
+
     public List<String> pairedPhones() {
         List<String> names = new ArrayList<>();
         tokens.values().forEach(v -> names.add(String.valueOf(v)));
@@ -577,6 +589,22 @@ public final class SyncServer {
                 for (String part : query.split("&"))
                     if (part.startsWith("since=")) since = URLDecoder.decode(part.substring(6), StandardCharsets.UTF_8);
             send(exchange, 200, changes(since));
+        } else if (path.equals("/api/back") && exchange.getRequestMethod().equals("POST")) {
+            // a paired PC lets this PC sync with it too
+            JsonObject body = readBody(exchange);
+            InetAddress from = exchange.getRemoteAddress().getAddress();
+            String host = from.getHostAddress().replaceAll("%.*$", "");
+            if (from instanceof Inet6Address) host = "[" + host + "]";
+            int port = intOr(body, "port", PORT);
+            String address = host + ":" + port;
+            PcSync.get().ifPresent(sync -> {
+                try {
+                    sync.addFromBack(string(body, "id"), string(body, "name"), address, string(body, "token"));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            send(exchange, 200, new JsonObject());
         } else if (path.equals("/api/push") && exchange.getRequestMethod().equals("POST")) {
             JsonObject body = readBody(exchange);
             Set<String> open = openKeys(body);
