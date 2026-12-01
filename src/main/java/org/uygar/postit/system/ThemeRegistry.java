@@ -73,9 +73,26 @@ public final class ThemeRegistry {
         current.addListener(new WeakInvalidationListener(restyle));
     }
 
+    /**
+     * Like {@link #apply(Parent, String...)}, but the window turns dark while {@code dark} says so whatever the
+     * app's theme (the document editor's "Scuro" button). Returns what restyles it, to call when that changes.
+     */
+    public static Runnable apply(Parent root, java.util.function.BooleanSupplier dark, String... windowStyles) {
+        InvalidationListener restyle = observable -> root.getStylesheets().setAll(
+                stylesheets(dark.getAsBoolean() ? Theme.DARK : current.get(), windowStyles));
+        restyle.invalidated(current);
+        root.getProperties().put("themeListener", restyle);
+        current.addListener(new WeakInvalidationListener(restyle));
+        return () -> restyle.invalidated(current);
+    }
+
     public static List<String> stylesheets(String... windowStyles) {
+        return stylesheets(current.get(), windowStyles);
+    }
+
+    public static List<String> stylesheets(Theme theme, String... windowStyles) {
         List<String> sheets = new ArrayList<>();
-        sheets.add(ROOT + "theme/" + current.get().id + ".css");
+        sheets.add(ROOT + "theme/" + theme.id + ".css");
         sheets.add(ROOT + "base.css");
         for (String style : windowStyles)
             sheets.add(ROOT + style + ".css");

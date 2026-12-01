@@ -83,8 +83,10 @@ public class DocumentEditor {
     private final FindBar findBar = new FindBar(this::webView, this::focusPage);
     private static final String FULL_PAGE = "document_full_page";
     private static final String DARK_PAGE = "document_dark", AMBIENT_OFF = "document_ambient_off";
-    private final ToggleButton darkPage = new ToggleButton("☾ Scuro");
-    private final ToggleButton ambient = new ToggleButton("✦ Sfondo");
+    private final ToggleButton darkPage = new ToggleButton("☾");
+    private final ToggleButton ambient = new ToggleButton("✦");
+    private Runnable restyleWindow;
+    private javafx.scene.Parent windowRoot;
     private final ToggleButton fullPage = new ToggleButton("Pagina intera");
     private static final double MIN_ZOOM = 0.5, MAX_ZOOM = 3, ZOOM_STEP = 0.1;
     // The zoom chosen last time is kept for the next document
@@ -155,7 +157,9 @@ public class DocumentEditor {
         editor.getStyleClass().add("word-editor");
         editor.skinProperty().addListener((obs, oldSkin, skin) -> keepSelectionFormatting(skin));
 
-        ThemeRegistry.apply(root, "document");
+        windowRoot = root;
+        restyleWindow = ThemeRegistry.apply(root, darkPage::isSelected, "document");
+        applyDarkChrome();
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
         Scene scene = new Scene(root, Math.min(1080, screen.getWidth() * 0.92), Math.min(900, screen.getHeight() * 0.94));
         // Filters: the web page would otherwise swallow the shortcuts
@@ -556,7 +560,7 @@ public class DocumentEditor {
         save.setTooltip(new Tooltip("Salva il documento (Ctrl+Invio o Ctrl+S)"));
         save.setOnAction(e -> save());
 
-        Button sync = toolbarButton("⟳ Sincronizza", "Salva e sincronizza subito con l'altro PC", this::saveAndSync);
+        Button sync = toolbarButton("⟳", "Salva e sincronizza subito con l'altro PC", this::saveAndSync);
 
         Button image = toolbarButton("Immagine", "Inserisci un'immagine dal computer (Ctrl+Shift+I), oppure incollala con Ctrl+V o trascinala nel documento", this::insertImage);
         Button table = toolbarButton("Tabella", "Inserisci una tabella (Ctrl+Shift+T)", this::insertTable);
@@ -573,14 +577,16 @@ public class DocumentEditor {
         fullPage.setOnAction(e -> setFullPage(fullPage.isSelected()));
         Button fullScreen = toolbarButton("⛶ Schermo intero", "Schermo intero (F11, Esc per uscire)",
                 () -> WindowModes.toggleFullScreen(stage));
-        darkPage.setTooltip(new Tooltip("Pagina scura, per scrivere la sera"));
+        darkPage.setTooltip(new Tooltip("Scuro: pagina e barre scure, per scrivere la sera"));
         darkPage.setFocusTraversable(false);
         darkPage.setSelected(WindowModes.getBoolean(DARK_PAGE));
         darkPage.setOnAction(e -> {
             WindowModes.putBoolean(DARK_PAGE, darkPage.isSelected());
             applyFullPage();
+            if (restyleWindow != null) restyleWindow.run(); // toolbar and status bar dark too
+            applyDarkChrome();
         });
-        ambient.setTooltip(new Tooltip("Forme colorate e sfumate che si muovono piano ai lati del foglio"));
+        ambient.setTooltip(new Tooltip("Sfondo: forme colorate e sfumate che si muovono piano ai lati del foglio"));
         ambient.setFocusTraversable(false);
         ambient.setSelected(!WindowModes.getBoolean(AMBIENT_OFF));
         ambient.setOnAction(e -> {
@@ -788,6 +794,25 @@ public class DocumentEditor {
         applyFullPage();
     }
 
+    /** "Scuro": the formatting bars of the HTMLEditor turn dark too, with their (dark) icons lightened. */
+    private void applyDarkChrome() {
+        boolean dark = darkPage.isSelected();
+        if (windowRoot != null) {
+            windowRoot.getStyleClass().remove("dark-page");
+            if (dark) windowRoot.getStyleClass().add("dark-page");
+        }
+        javafx.scene.effect.ColorAdjust light = dark ? new javafx.scene.effect.ColorAdjust(0, -1, 0.95, 0) : null;
+        for (Node bar : editor.lookupAll(".tool-bar")) lightenIcons(bar, light);
+    }
+
+    private static void lightenIcons(Node node, javafx.scene.effect.Effect effect) {
+        if (node instanceof javafx.scene.image.ImageView) node.setEffect(effect);
+        if (node instanceof javafx.scene.Parent)
+            for (Node child : ((javafx.scene.Parent) node).getChildrenUnmodifiable()) lightenIcons(child, effect);
+        if (node instanceof javafx.scene.control.Labeled && ((javafx.scene.control.Labeled) node).getGraphic() != null)
+            lightenIcons(((javafx.scene.control.Labeled) node).getGraphic(), effect);
+    }
+
     private void applyFullPage() {
         boolean on = fullPage.isSelected();
         webView().ifPresent(view -> {
@@ -797,6 +822,9 @@ public class DocumentEditor {
                         + "c." + (darkPage.isSelected() ? "add" : "remove") + "('dark');"
                         + "c." + (ambient.isSelected() ? "add" : "remove") + "('ambient');"
                         + "})(document.documentElement.classList)");
+                if (ambient.isSelected()) view.getEngine().executeScript(DocumentHtml.AMBIENT_SCRIPT);
+                view.getEngine().executeScript(DocumentHtml.DARK_SCRIPT);
+                view.getEngine().executeScript("pmDark(" + darkPage.isSelected() + ")");
             } catch (RuntimeException ignored) {
                 // The page is still loading: the load listener applies it
             }
@@ -814,6 +842,7 @@ public class DocumentEditor {
             view.getEngine().getLoadWorker().stateProperty().addListener((obs, old, state) -> {
                 if (state == javafx.concurrent.Worker.State.SUCCEEDED) {
                     applyFullPage();
+                    applyDarkChrome();
                     openLinksInBrowser(view);
                 }
             });

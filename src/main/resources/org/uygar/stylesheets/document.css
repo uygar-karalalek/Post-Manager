@@ -332,3 +332,30 @@
     -fx-border-color: -pm-accent;
     -fx-font-weight: bold;
 }
+
+/* "Scuro" in the document editor: the formatting bars turn dark too (the editor lightens their icons) */
+.dark-page .word-editor .top-toolbar, .dark-page .word-editor .bottom-toolbar {
+    -fx-background-color: -pm-surface;
+    -fx-base: -pm-surface;
+}
+
+.dark-page .word-editor .toggle-button:hover, .dark-page .word-editor .button:hover {
+    -fx-background-color: -pm-hover;
+}
+
+.dark-page .word-editor .toggle-button:selected {
+    -fx-background-color: -pm-accent-soft;
+}
+
+.dark-page .word-editor .top-toolbar .combo-box-base, .dark-page .word-editor .bottom-toolbar .combo-box-base {
+    -fx-background-color: -pm-surface-alt;
+    -fx-border-color: -pm-border-strong;
+}
+
+.dark-page .word-editor .top-toolbar .combo-box .list-cell, .dark-page .word-editor .bottom-toolbar .combo-box .list-cell {
+    -fx-text-fill: -pm-text;
+}
+
+.dark-page .word-editor .separator .line {
+    -fx-border-color: -pm-border;
+}
