@@ -172,9 +172,10 @@ public class DocumentViewer {
             event.consume();
         });
 
-        if (owner != null) stage.initOwner(owner);
+        if (WindowModes.ownerNeeded(owner)) stage.initOwner(owner);
         stage.setScene(scene);
         WindowModes.install(stage, scene, "document_viewer");
+        WindowModes.doubleClickMaximizes(stage, toolbar);
         stage.setTitle(titleOf(postIt) + " - Post Manager");
         stage.getIcons().addAll(new Image("org/uygar/images/app_icon_64.png"), new Image("org/uygar/images/app_icon_32.png"));
         stage.getProperties().put(DocumentViewer.class, this);

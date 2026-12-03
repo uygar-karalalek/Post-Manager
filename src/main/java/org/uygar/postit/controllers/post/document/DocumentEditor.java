@@ -168,11 +168,15 @@ public class DocumentEditor {
         root.applyCss();
         keepSelectionFormatting(editor.getSkin());
 
-        if (owner != null) stage.initOwner(owner);
+        if (WindowModes.ownerNeeded(owner)) stage.initOwner(owner);
         stage.setScene(scene);
         stage.setTitle(title + " - Documento - Post Manager");
         stage.getIcons().addAll(new Image("org/uygar/images/app_icon_64.png"), new Image("org/uygar/images/app_icon_32.png"));
         WindowModes.install(stage, scene, "document_editor");
+        // double click on the bars at the top (the window's and the formatting ones): maximize
+        java.util.List<javafx.scene.Node> bars = new java.util.ArrayList<>(editor.lookupAll(".tool-bar"));
+        bars.add(root.getTop());
+        WindowModes.doubleClickMaximizes(stage, bars.toArray(new javafx.scene.Node[0]));
         stage.getProperties().put(DocumentEditor.class, this);
         stage.setOnCloseRequest(event -> {
             if (!confirmClose()) event.consume();
