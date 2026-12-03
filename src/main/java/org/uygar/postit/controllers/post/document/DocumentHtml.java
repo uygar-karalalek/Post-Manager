@@ -65,7 +65,7 @@ public final class DocumentHtml {
     public static final String AMBIENT_SCRIPT =
             // the mark is on the document: when the editor loads the text again (a new document) it starts again
             "(function(){ if (document.__pmAmbient) return; document.__pmAmbient = true;" +
-            " var start = Date.now() - Math.random() * 600000, N = 6;" +
+            " var start = Date.now() - Math.random() * 600000, N = 5;" +
             " function w(t, p, f) { return Math.sin(t / p + f); }" +
             // a strip holds a canvas the ellipses are painted on (soft-edged, each one a radial gradient)
             " function strip(id) { var e = document.getElementById(id);" +
@@ -90,11 +90,13 @@ public final class DocumentHtml {
             "   var p = 4 + (i * 1.37) % 3, q = 5 + (i * 2.11) % 3;" +
             "   var y = sh * (i + .5) / N + sh * .09 * w(t, q + 1.5, f + i * 1.9);" +
             "   var x = sw * (i % 2 ? .68 : .32) + sw * .34 * w(t, p, f + i * 2.3) + sw * .08 * w(t, p * .47, f + i);" +
-            "   var rx = Math.max(sw * .62, 110) * (1 + .38 * w(t, q, f + i * 1.1));" +
-            "   var ry = sh / N * .95 * (1 + .32 * w(t, p * 1.3, f + i * 2.7));" +
-            "   var ang = .45 * w(t, p * 1.6, f + i * 3.1);" +
+            "   var R = Math.max(sw * .8, sh * .24, 160);" +
+            // height follows width (between about 3/5 and the same as it): oval, never flat
+            "   var rx = R * (1 + .25 * w(t, q, f + i * 1.1));" +
+            "   var ry = rx * (.8 + .18 * w(t, p * 1.3, f + i * 2.7));" +
+            "   var ang = .35 * w(t, p * 1.6, f + i * 3.1);" +
             "   var gr = g.createRadialGradient(0, 0, 0, 0, 0, 1), c = cols[i % cols.length];" +
-            "   gr.addColorStop(0, rgba(c, 1)); gr.addColorStop(.45, rgba(c, .7)); gr.addColorStop(1, rgba(c, 0));" +
+            "   gr.addColorStop(0, rgba(c, .85)); gr.addColorStop(.5, rgba(c, .5)); gr.addColorStop(1, rgba(c, 0));" +
             "   g.save(); g.translate(x, y); g.rotate(ang); g.scale(rx, ry);" +
             "   g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 2 * Math.PI); g.fill(); g.restore();" +
             "  } }" +
@@ -104,12 +106,12 @@ public final class DocumentHtml {
             "  var dark = c.indexOf(' dark ') >= 0, t = (Date.now() - start) / 1000;" +
             "  var l = strip('pm-amb-l'), r = strip('pm-amb-r');" +
             "  side(l, t, 0, dark ? ['80,100,255,0.42', '130,70,255,0.38', '0,150,255,0.36', '160,70,235,0.36', '40,120,230,0.38', '100,80,220,0.36']" +
-            "                     : ['110,150,255,0.40', '180,140,255,0.36', '110,200,255,0.36', '200,150,255,0.34', '130,170,255,0.36', '160,190,255,0.34'], dark ? .32 : .30);" +
+            "                     : ['110,150,255,0.40', '180,140,255,0.36', '110,200,255,0.36', '200,150,255,0.34', '130,170,255,0.36', '160,190,255,0.34'], dark ? .42 : .34);" +
             "  side(r, t, 2.6, dark ? ['255,80,130,0.34', '0,180,160,0.34', '255,130,60,0.30', '230,70,170,0.32', '40,170,200,0.32', '255,100,90,0.30']" +
-            "                      : ['255,165,140,0.40', '120,215,185,0.36', '255,140,195,0.34', '255,200,120,0.36', '140,200,230,0.34', '255,170,170,0.34'], dark ? .32 : .30);" +
+            "                      : ['255,165,140,0.40', '120,215,185,0.36', '255,140,195,0.34', '255,200,120,0.36', '140,200,230,0.34', '255,170,170,0.34'], dark ? .42 : .34);" +
             " }" +
-            // 12 times a second: smooth enough for motion this slow, and cheap (two small canvases)
-            " tick(); setInterval(tick, 80);" +
+            // 10 times a second: smooth enough for motion this slow, and cheap (two small canvases)
+            " tick(); setInterval(tick, 100);" +
             "})();";
 
     /** The marks DARK_SCRIPT puts on colored text while the page is dark: never part of what is saved. */
