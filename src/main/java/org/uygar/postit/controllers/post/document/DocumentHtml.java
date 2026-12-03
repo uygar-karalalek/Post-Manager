@@ -65,33 +65,37 @@ public final class DocumentHtml {
     public static final String AMBIENT_SCRIPT =
             // the mark is on the document: when the editor loads the text again (a new document) it starts again
             "(function(){ if (document.__pmAmbient) return; document.__pmAmbient = true;" +
-            " var start = Date.now() - Math.random() * 600000, N = 4;" +
+            " var start = Date.now() - Math.random() * 600000, N = 6;" +
             " function w(t, p, f) { return Math.sin(t / p + f); }" +
             // a strip holds a canvas the ellipses are painted on (soft-edged, each one a radial gradient)
             " function strip(id) { var e = document.getElementById(id);" +
             "  if (!e) { e = document.createElement('div'); e.id = id; e.className = 'pm-amb';" +
             "   e.appendChild(document.createElement('canvas')); document.documentElement.appendChild(e); }" +
             "  return e; }" +
-            // The ellipses sit along one slowly waving line and lie along it, each overlapping the next,
-            // so together they make one flowing ribbon; each also breathes a little on its own.
-            " function side(e, t, f, cols) {" +
+            " function rgba(c, k) { var a = +c.replace(/.*,/, ''); return 'rgba(' + c.replace(/,[^,]*$/, '') + ',' + (a * k).toFixed(3) + ')'; }" +
+            // First a soft wash of the side's colors over the whole strip (no bare dark areas), then N big
+            // ellipses spread evenly over the height. Each drifts sideways and up and down, grows and
+            // shrinks in width and height and slowly turns, on calm waves of 20-60 seconds, so neighbours
+            // keep sliding over each other and the colors mix.
+            " function side(e, t, f, cols, wash) {" +
             "  var sw = e.clientWidth, sh = e.clientHeight, cv = e.firstChild; if (!cv || sw < 20 || sh < 50) return;" +
             "  if (cv.width !== sw || cv.height !== sh) { cv.width = sw; cv.height = sh; }" +
             "  var g = cv.getContext('2d');" +
             // painted on the page color: WebView shows the transparent parts of a canvas as black
             "  g.globalAlpha = 1; g.fillStyle = getComputedStyle(document.documentElement).backgroundColor; g.fillRect(0, 0, sw, sh);" +
-            "  var L = sh * .29, S = Math.max(sw * .36, 80), k = 2 * Math.PI * .8 / sh;" +
+            "  var lg = g.createLinearGradient(sw * (.5 + .3 * w(t, 9, f)), 0, sw * (.5 - .3 * w(t, 9, f)), sh);" +
+            "  for (var j = 0; j < cols.length; j++) lg.addColorStop(j / (cols.length - 1), rgba(cols[(j + Math.floor(t / 40)) % cols.length], wash));" +
+            "  g.fillStyle = lg; g.fillRect(0, 0, sw, sh);" +
             "  for (var i = 0; i < N; i++) {" +
-            "   var y = sh * (i + .5) / N + sh * .05 * w(t, 23 + 4 * i, f + i * 1.9);" +
-            "   var ph = k * y + t / 19 + f, amp = sw * .26 * (1 + .25 * w(t, 31, f + 1.3));" +
-            "   var x = sw * .5 + amp * Math.sin(ph) + sw * .06 * w(t, 13 + 3 * i, f + i);" +
-            "   var ang = Math.atan2(1, amp * k * Math.cos(ph)) + .1 * w(t, 17 + 2 * i, f + 2 * i);" +
-            "   var sc = 1 + .12 * w(t, 11 + 5 * i, f + .7 * i), sq = 1 + .14 * w(t, 15 + 3 * i, f + 2.2 * i);" +
-            "   var c = cols[i], a = +c.replace(/.*,/, ''), rgb = c.replace(/,[^,]*$/, '');" +
-            "   var gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);" +
-            "   gr.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); gr.addColorStop(.5, 'rgba(' + rgb + ',' + (a * .7).toFixed(3) + ')');" +
-            "   gr.addColorStop(1, 'rgba(' + rgb + ',0)');" +
-            "   g.save(); g.translate(x, y); g.rotate(ang); g.scale(L * sc, S * sq);" +
+            "   var p = 4 + (i * 1.37) % 3, q = 5 + (i * 2.11) % 3;" +
+            "   var y = sh * (i + .5) / N + sh * .09 * w(t, q + 1.5, f + i * 1.9);" +
+            "   var x = sw * (i % 2 ? .68 : .32) + sw * .34 * w(t, p, f + i * 2.3) + sw * .08 * w(t, p * .47, f + i);" +
+            "   var rx = Math.max(sw * .62, 110) * (1 + .38 * w(t, q, f + i * 1.1));" +
+            "   var ry = sh / N * .95 * (1 + .32 * w(t, p * 1.3, f + i * 2.7));" +
+            "   var ang = .45 * w(t, p * 1.6, f + i * 3.1);" +
+            "   var gr = g.createRadialGradient(0, 0, 0, 0, 0, 1), c = cols[i % cols.length];" +
+            "   gr.addColorStop(0, rgba(c, 1)); gr.addColorStop(.45, rgba(c, .7)); gr.addColorStop(1, rgba(c, 0));" +
+            "   g.save(); g.translate(x, y); g.rotate(ang); g.scale(rx, ry);" +
             "   g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 2 * Math.PI); g.fill(); g.restore();" +
             "  } }" +
             " function tick() {" +
@@ -99,12 +103,13 @@ public final class DocumentHtml {
             "  var c = ' ' + root.className + ' '; if (c.indexOf(' ambient ') < 0 || c.indexOf(' full-page ') >= 0) return;" +
             "  var dark = c.indexOf(' dark ') >= 0, t = (Date.now() - start) / 1000;" +
             "  var l = strip('pm-amb-l'), r = strip('pm-amb-r');" +
-            "  side(l, t, 0, dark ? ['70,95,255,0.36', '120,70,255,0.32', '0,140,255,0.30', '150,60,230,0.30']" +
-            "                     : ['110,150,255,0.40', '180,140,255,0.36', '110,200,255,0.34', '200,150,255,0.32']);" +
-            "  side(r, t, 2.6, dark ? ['255,80,130,0.28', '0,180,160,0.30', '255,120,50,0.24', '230,70,170,0.26']" +
-            "                      : ['255,165,140,0.40', '120,215,185,0.36', '255,140,195,0.32', '255,200,120,0.34']);" +
+            "  side(l, t, 0, dark ? ['80,100,255,0.42', '130,70,255,0.38', '0,150,255,0.36', '160,70,235,0.36', '40,120,230,0.38', '100,80,220,0.36']" +
+            "                     : ['110,150,255,0.40', '180,140,255,0.36', '110,200,255,0.36', '200,150,255,0.34', '130,170,255,0.36', '160,190,255,0.34'], dark ? .32 : .30);" +
+            "  side(r, t, 2.6, dark ? ['255,80,130,0.34', '0,180,160,0.34', '255,130,60,0.30', '230,70,170,0.32', '40,170,200,0.32', '255,100,90,0.30']" +
+            "                      : ['255,165,140,0.40', '120,215,185,0.36', '255,140,195,0.34', '255,200,120,0.36', '140,200,230,0.34', '255,170,170,0.34'], dark ? .32 : .30);" +
             " }" +
-            " tick(); setInterval(tick, 125);" +
+            // 12 times a second: smooth enough for motion this slow, and cheap (two small canvases)
+            " tick(); setInterval(tick, 80);" +
             "})();";
 
     /** The marks DARK_SCRIPT puts on colored text while the page is dark: never part of what is saved. */
