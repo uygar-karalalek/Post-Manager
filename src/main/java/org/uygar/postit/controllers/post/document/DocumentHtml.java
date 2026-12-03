@@ -182,19 +182,44 @@ public final class DocumentHtml {
 
     /** A full page for the editor (editing = true) or for storing and viewing. */
     public static String page(String body, boolean editing) {
+        if (isBoard(body))
+            return "<html><head><meta charset=\"utf-8\"><style>" + BOARD_PAGE_STYLE + BOARD_VIEW_STYLE + "</style></head><body>" + body + "</body></html>";
         return "<html><head><meta charset=\"utf-8\"><style>" + PAGE_STYLE + (editing ? "" : VIEW_STYLE)
                 + "</style></head><body>" + body + "</body></html>";
     }
 
     /** A page that stands on its own, e.g. exported to a file. */
     public static String standalone(String title, String body) {
+        if (isBoard(body))
+            return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>" + escape(title) + "</title><style>"
+                    + BOARD_PAGE_STYLE + BOARD_VIEW_STYLE + "</style></head><body>" + body + "</body></html>";
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>" + escape(title) + "</title><style>"
                 + PAGE_STYLE + "</style></head><body>" + body + "</body></html>";
     }
 
     public static boolean isEmpty(String body) {
         return body == null || body.replaceAll("<[^>]+>", "").replace("&nbsp;", "").isBlank()
-                && !body.toLowerCase().contains("<img");
+                && !body.toLowerCase().contains("<img") && !body.contains("pm-el");
+    }
+
+    /** A document written on a board (see BoardEditor) rather than as a page. */
+    public static boolean isBoard(String body) {
+        return body != null && body.contains("id=\"pm-board\"");
+    }
+
+    /** How a saved board looks (shared with the board editor). */
+    public static final String BOARD_VIEW_STYLE = resource("org/uygar/board/board-view.css");
+
+    // A board is not a sheet of paper: it gets the whole width, on a light grey background
+    private static final String BOARD_PAGE_STYLE = "html { background: #f4f5f7; } body { margin: 24px; font-family: 'Noto Sans', 'DejaVu Sans', Arial, sans-serif; }"
+            + "@media print { html { background: white; } }";
+
+    static String resource(String path) {
+        try (java.io.InputStream in = DocumentHtml.class.getClassLoader().getResourceAsStream(path)) {
+            return in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            return "";
+        }
     }
 
     public static String escape(String text) {

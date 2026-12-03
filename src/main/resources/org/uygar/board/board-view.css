@@ -1,0 +1,89 @@
+/* A board as it is stored: elements placed freely on it. Used by the board editor and by every
+   view of a saved document (viewer, export), so a board looks the same everywhere. */
+#pm-board { position: relative; margin: 0 auto; }
+#pm-world { position: absolute; left: 0; top: 0; }
+#pm-world .pm-el { position: absolute; box-sizing: border-box; }
+#pm-world .pm-c { outline: none; min-height: 1em; overflow-wrap: break-word; word-wrap: break-word; }
+#pm-world .pm-c > :first-child { margin-top: 0; }
+#pm-world .pm-c > :last-child { margin-bottom: 0; }
+#pm-world .pm-c p { margin: 0 0 .4em; }
+
+/* free text */
+#pm-world .pm-text { font: 18px/1.4 'Noto Sans', 'DejaVu Sans', Arial, sans-serif; color: #1d2127; padding: 4px 6px; }
+#pm-world .pm-text[data-auto] { white-space: pre; }
+#pm-world .pm-text[data-auto] .pm-c { white-space: pre; }
+
+/* sticky note */
+#pm-world .pm-sticky { padding: 20px 20px 24px; font: 17px/1.4 'Noto Sans', 'DejaVu Sans', Arial, sans-serif; color: #1d2127;
+  background: #fff1a8; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,.10), 0 8px 20px rgba(0,0,0,.10); }
+
+/* shapes */
+#pm-world .pm-shape { display: flex; align-items: center; justify-content: center; text-align: center; padding: 14px;
+  border: 2px solid #4a5260; background: #ffffff; color: #1d2127; font: 16px/1.35 'Noto Sans', 'DejaVu Sans', Arial, sans-serif; }
+#pm-world .pm-shape[data-shape="round"] { border-radius: 22px; }
+#pm-world .pm-shape[data-shape="ellipse"] { border-radius: 50%; }
+#pm-world .pm-shape .pm-c { width: 100%; }
+
+/* a page of text (a whole document) */
+#pm-world .pm-page { background: #ffffff; color: #1d2127; padding: 64px 72px;
+  font: 16px/1.55 'Liberation Serif', 'DejaVu Serif', Georgia, serif; border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.10), 0 10px 34px rgba(0,0,0,.08); }
+#pm-world .pm-page h1, #pm-world .pm-page h2, #pm-world .pm-page h3 { font-family: 'Noto Sans', 'DejaVu Sans', Arial, sans-serif; line-height: 1.25; }
+#pm-world .pm-page p { margin: 0 0 .7em; }
+#pm-world .pm-page img { max-width: 100%; height: auto; }
+#pm-world .pm-page table { border-collapse: collapse; width: 100%; }
+#pm-world .pm-page td, #pm-world .pm-page th { border: 1px solid #b9bec8; padding: 6px 9px; vertical-align: top; }
+
+/* images and drawings */
+#pm-world .pm-image img { display: block; width: 100%; height: 100%; }
+#pm-world .pm-draw { overflow: visible; }
+#pm-world .pm-draw path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+
+/* text sizes */
+#pm-world .pm-el[data-size="s"] { font-size: 13px; }
+#pm-world .pm-el[data-size="l"] { font-size: 26px; }
+#pm-world .pm-el[data-size="xl"] { font-size: 40px; line-height: 1.2; }
+
+/* colors: notes get a soft background, shapes a soft fill and a strong border, text a strong color */
+#pm-world .pm-sticky[data-color="yellow"] { background: #fff1a8; }
+#pm-world .pm-sticky[data-color="orange"] { background: #ffd8a8; }
+#pm-world .pm-sticky[data-color="red"] { background: #ffc9c9; }
+#pm-world .pm-sticky[data-color="pink"] { background: #fcc2d7; }
+#pm-world .pm-sticky[data-color="purple"] { background: #e5dbff; }
+#pm-world .pm-sticky[data-color="blue"] { background: #c5e3ff; }
+#pm-world .pm-sticky[data-color="teal"] { background: #c3fae8; }
+#pm-world .pm-sticky[data-color="green"] { background: #d3f9d8; }
+#pm-world .pm-sticky[data-color="gray"] { background: #e9ecef; }
+#pm-world .pm-sticky[data-color="white"] { background: #ffffff; }
+#pm-world .pm-sticky[data-color="black"] { background: #2b2f36; color: #f1f3f5; }
+
+#pm-world .pm-shape[data-color="yellow"] { background: #fff3bf; border-color: #f59f00; }
+#pm-world .pm-shape[data-color="orange"] { background: #ffe8cc; border-color: #f76707; }
+#pm-world .pm-shape[data-color="red"] { background: #ffe3e3; border-color: #e03131; }
+#pm-world .pm-shape[data-color="pink"] { background: #ffdeeb; border-color: #d6336c; }
+#pm-world .pm-shape[data-color="purple"] { background: #e5dbff; border-color: #7048e8; }
+#pm-world .pm-shape[data-color="blue"] { background: #d0ebff; border-color: #1c7ed6; }
+#pm-world .pm-shape[data-color="teal"] { background: #c3fae8; border-color: #0ca678; }
+#pm-world .pm-shape[data-color="green"] { background: #d3f9d8; border-color: #37b24d; }
+#pm-world .pm-shape[data-color="gray"] { background: #f1f3f5; border-color: #868e96; }
+#pm-world .pm-shape[data-color="white"] { background: #ffffff; border-color: #ced4da; }
+#pm-world .pm-shape[data-color="black"] { background: #2b2f36; border-color: #111317; color: #f1f3f5; }
+
+#pm-world .pm-text[data-color="yellow"] { color: #e8a200; }
+#pm-world .pm-text[data-color="orange"] { color: #f76707; }
+#pm-world .pm-text[data-color="red"] { color: #e03131; }
+#pm-world .pm-text[data-color="pink"] { color: #d6336c; }
+#pm-world .pm-text[data-color="purple"] { color: #7048e8; }
+#pm-world .pm-text[data-color="blue"] { color: #1c7ed6; }
+#pm-world .pm-text[data-color="teal"] { color: #0ca678; }
+#pm-world .pm-text[data-color="green"] { color: #2f9e44; }
+#pm-world .pm-text[data-color="gray"] { color: #868e96; }
+#pm-world .pm-text[data-color="white"] { color: #ffffff; }
+#pm-world .pm-text[data-color="black"] { color: #1d2127; }
+
+/* connectors */
+#pm-links { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; }
+#pm-links .pm-lp { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#pm-links .pm-hit { fill: none; stroke: transparent; }
+#pm-links .pm-lt { font: 14px 'Noto Sans', 'DejaVu Sans', Arial, sans-serif; fill: #1d2127; }
+#pm-links .pm-lbg { fill: #ffffff; }

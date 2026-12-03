@@ -66,10 +66,10 @@ public class DocumentEditor {
         boolean save(String html);
     }
 
-    private static final String EDITOR = "document-editor:";
+    static final String EDITOR = "document-editor:";
     private static final String SHADOW = "selection-shadow";
     private static final String OPEN_LINK = "post-manager:open-link:";
-    private static final long MAX_IMAGE_BYTES = 6 * 1024 * 1024;
+    static final long MAX_IMAGE_BYTES = 6 * 1024 * 1024;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private final Storage storage;
@@ -119,6 +119,13 @@ public class DocumentEditor {
      */
     public static void open(String key, Window owner, String title, Colore colore, String seedTitle, String seedText,
                             Storage storage, Consumer<List<WebLink>> onLinksFound) {
+        // Documents are written on a board now; the page editor stays for "Editor classico"
+        BoardEditor.open(key, owner, title, colore, seedTitle, seedText, storage, onLinksFound);
+    }
+
+    /** The page editor (word processor) of before the boards. */
+    public static void openClassic(String key, Window owner, String title, Colore colore, String seedTitle, String seedText,
+                                   Storage storage, Consumer<List<WebLink>> onLinksFound) {
         Optional<Stage> open = SingleWindows.get(EDITOR + key);
         if (open.isPresent()) {
             if (SingleWindows.usableFrom(open.get(), owner)) {
@@ -127,7 +134,7 @@ public class DocumentEditor {
             }
             // Opened from a window that is now blocked (e.g. by the post-it editor): keep its
             // changes and open it again here
-            if (!((DocumentEditor) open.get().getProperties().get(DocumentEditor.class)).saveAndClose()) return;
+            if (!saveAndClose(open.get())) return;
         }
         DocumentEditor documentEditor = new DocumentEditor(key, title, storage, onLinksFound);
         documentEditor.build(owner, colore);
@@ -177,7 +184,8 @@ public class DocumentEditor {
         java.util.List<javafx.scene.Node> bars = new java.util.ArrayList<>(editor.lookupAll(".tool-bar"));
         bars.add(root.getTop());
         WindowModes.doubleClickMaximizes(stage, bars.toArray(new javafx.scene.Node[0]));
-        stage.getProperties().put(DocumentEditor.class, this);
+        stage.getProperties().put(SAVE_IF_MODIFIED, (java.util.function.BooleanSupplier) this::saveIfModified);
+        stage.getProperties().put(SAVE_AND_CLOSE, (java.util.function.BooleanSupplier) this::saveAndClose);
         stage.setOnCloseRequest(event -> {
             if (!confirmClose()) event.consume();
         });
@@ -360,8 +368,19 @@ public class DocumentEditor {
     }
 
     public static void saveIfOpen(String key) {
-        SingleWindows.get(EDITOR + key).ifPresent(open ->
-                ((DocumentEditor) open.getProperties().get(DocumentEditor.class)).saveIfModified());
+        SingleWindows.get(EDITOR + key).ifPresent(open -> {
+            Object save = open.getProperties().get(SAVE_IF_MODIFIED);
+            if (save instanceof java.util.function.BooleanSupplier) ((java.util.function.BooleanSupplier) save).getAsBoolean();
+        });
+    }
+
+    // Shared by the page editor and the board editor (same window key): what an open document can do
+    static final String SAVE_IF_MODIFIED = "pm-save-if-modified", SAVE_AND_CLOSE = "pm-save-and-close";
+
+    /** Saves the open document window and closes it. False if the save failed. */
+    static boolean saveAndClose(Stage open) {
+        Object close = open.getProperties().get(SAVE_AND_CLOSE);
+        return !(close instanceof java.util.function.BooleanSupplier) || ((java.util.function.BooleanSupplier) close).getAsBoolean();
     }
 
     /** Saves what is not saved yet and closes, without asking. False if the save failed. */
@@ -406,7 +425,7 @@ public class DocumentEditor {
     }
 
     // The pixels as PNG, or as JPEG when the PNG is too big (photos)
-    private static Optional<String> dataUrl(Image image) {
+    static Optional<String> dataUrl(Image image) {
         int width = (int) image.getWidth(), height = (int) image.getHeight();
         PixelReader pixels = image.getPixelReader();
         if (pixels == null) return Optional.empty();
@@ -441,7 +460,7 @@ public class DocumentEditor {
         return out.toByteArray();
     }
 
-    private static boolean isImageFile(File file) {
+    static boolean isImageFile(File file) {
         return file.isFile() && file.getName().toLowerCase().matches(".*\\.(png|jpe?g|gif|bmp)$");
     }
 
@@ -476,7 +495,7 @@ public class DocumentEditor {
 
     private static File lastImportFolder;
 
-    private static List<File> documentsIn(List<File> files) {
+    static List<File> documentsIn(List<File> files) {
         return files.stream().filter(DocumentImport::isDocument).toList();
     }
 
