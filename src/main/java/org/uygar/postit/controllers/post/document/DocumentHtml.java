@@ -15,7 +15,7 @@ public final class DocumentHtml {
     private static final String PAGE_STYLE =
             "html { background: #e7e9ee; }" +
             "body { background: white; color: #1d2127; max-width: 700px; min-height: 950px;" +
-            "  margin: 28px auto 60px auto; padding: 64px 76px; box-shadow: 0 2px 14px rgba(0,0,0,0.22);" +
+            "  margin: 28px auto 60px auto; padding: 64px 76px; box-shadow: 0 1px 8px rgba(0,0,0,0.08);" +
             "  font-family: 'Liberation Serif', 'DejaVu Serif', Georgia, serif; font-size: 16px; line-height: 1.55; }" +
             "h1, h2, h3, h4 { font-family: 'Noto Sans', 'DejaVu Sans', Arial, sans-serif; line-height: 1.25; margin: 0.8em 0 0.4em; }" +
             "h1 { font-size: 2em; } h2 { font-size: 1.5em; } h3 { font-size: 1.2em; }" +
@@ -35,7 +35,7 @@ public final class DocumentHtml {
             // colors (pasted from a website with a white or cream background and near-black text,
             // highlights, colored words) gets dark versions of them from DARK_SCRIPT.
             "html.dark { background: #14161b; }" +
-            "html.dark body { background: #1e2128; color: #dfe3ea; box-shadow: 0 2px 24px rgba(0,0,0,0.6); }" +
+            "html.dark body { background: #1e2128; color: #dfe3ea; box-shadow: none; }" +
             "html.dark.full-page { background: #1e2128; }" +
             "html.dark a { color: #8ab4ff; }" +
             "html.dark td, html.dark th { border-color: #3a404b; }" +
@@ -47,8 +47,10 @@ public final class DocumentHtml {
             // it move (AMBIENT_SCRIPT), so moving them repaints the strips only, never the sheet.
             "html.ambient body { position: relative; z-index: 1; }" +
             "html .pm-amb { display: none; }" +
+            // the strips reach a little under the sheet: no dark gap between the shapes and the sheet
             "html.ambient .pm-amb { display: block; position: fixed; z-index: 0; pointer-events: none;" +
-            "  top: 0; bottom: 0; width: calc(50vw - 446px); }" +
+            "  top: 0; bottom: 0; width: calc(50vw - 416px); overflow: hidden; }" +
+            "html.ambient .pm-amb canvas { display: block; }" +
             "html.ambient #pm-amb-l { left: 0; }" +
             "html.ambient #pm-amb-r { right: 0; }" +
             "html.ambient.full-page .pm-amb { display: none; }" +
@@ -63,25 +65,44 @@ public final class DocumentHtml {
     public static final String AMBIENT_SCRIPT =
             // the mark is on the document: when the editor loads the text again (a new document) it starts again
             "(function(){ if (document.__pmAmbient) return; document.__pmAmbient = true;" +
-            " var start = Date.now() - Math.random() * 600000;" +
+            " var start = Date.now() - Math.random() * 600000, N = 4;" +
             " function w(t, p, f) { return Math.sin(t / p + f); }" +
-            " function blob(t, rx, ry, cx, cy, p, f, rgba) {" +
-            "  var x = cx + 22 * w(t, p, f) + 9 * w(t, p * .43, f * 2.1), y = cy + 18 * w(t, p * 1.27, f + 1.7) + 7 * w(t, p * .51, f * 3.3);" +
-            "  var sx = rx * (1 + .18 * w(t, p * .83, f + .9)), sy = ry * (1 + .15 * w(t, p * .67, f + 2.4));" +
-            "  return 'radial-gradient(' + sx.toFixed(1) + '% ' + sy.toFixed(1) + '% at ' + x.toFixed(2) + '% ' + y.toFixed(2) + '%, rgba(' + rgba + '), rgba(' + rgba.replace(/[^,]*$/, '0') + ') 72%)';" +
-            " }" +
-            // the strips are children of <html> after <body>: the editor saves only the body
+            // a strip holds a canvas the ellipses are painted on (soft-edged, each one a radial gradient)
             " function strip(id) { var e = document.getElementById(id);" +
-            "  if (!e) { e = document.createElement('div'); e.id = id; e.className = 'pm-amb'; document.documentElement.appendChild(e); }" +
+            "  if (!e) { e = document.createElement('div'); e.id = id; e.className = 'pm-amb';" +
+            "   e.appendChild(document.createElement('canvas')); document.documentElement.appendChild(e); }" +
             "  return e; }" +
+            // The ellipses sit along one slowly waving line and lie along it, each overlapping the next,
+            // so together they make one flowing ribbon; each also breathes a little on its own.
+            " function side(e, t, f, cols) {" +
+            "  var sw = e.clientWidth, sh = e.clientHeight, cv = e.firstChild; if (!cv || sw < 20 || sh < 50) return;" +
+            "  if (cv.width !== sw || cv.height !== sh) { cv.width = sw; cv.height = sh; }" +
+            "  var g = cv.getContext('2d');" +
+            // painted on the page color: WebView shows the transparent parts of a canvas as black
+            "  g.globalAlpha = 1; g.fillStyle = getComputedStyle(document.documentElement).backgroundColor; g.fillRect(0, 0, sw, sh);" +
+            "  var L = sh * .29, S = Math.max(sw * .36, 80), k = 2 * Math.PI * .8 / sh;" +
+            "  for (var i = 0; i < N; i++) {" +
+            "   var y = sh * (i + .5) / N + sh * .05 * w(t, 23 + 4 * i, f + i * 1.9);" +
+            "   var ph = k * y + t / 19 + f, amp = sw * .26 * (1 + .25 * w(t, 31, f + 1.3));" +
+            "   var x = sw * .5 + amp * Math.sin(ph) + sw * .06 * w(t, 13 + 3 * i, f + i);" +
+            "   var ang = Math.atan2(1, amp * k * Math.cos(ph)) + .1 * w(t, 17 + 2 * i, f + 2 * i);" +
+            "   var sc = 1 + .12 * w(t, 11 + 5 * i, f + .7 * i), sq = 1 + .14 * w(t, 15 + 3 * i, f + 2.2 * i);" +
+            "   var c = cols[i], a = +c.replace(/.*,/, ''), rgb = c.replace(/,[^,]*$/, '');" +
+            "   var gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);" +
+            "   gr.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); gr.addColorStop(.5, 'rgba(' + rgb + ',' + (a * .7).toFixed(3) + ')');" +
+            "   gr.addColorStop(1, 'rgba(' + rgb + ',0)');" +
+            "   g.save(); g.translate(x, y); g.rotate(ang); g.scale(L * sc, S * sq);" +
+            "   g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 2 * Math.PI); g.fill(); g.restore();" +
+            "  } }" +
             " function tick() {" +
             "  var root = document.documentElement; if (!root) return;" +
             "  var c = ' ' + root.className + ' '; if (c.indexOf(' ambient ') < 0 || c.indexOf(' full-page ') >= 0) return;" +
             "  var dark = c.indexOf(' dark ') >= 0, t = (Date.now() - start) / 1000;" +
-            "  var L = dark ? ['70,95,255,0.34', '140,60,255,0.28', '0,150,255,0.22'] : ['110,150,255,0.42', '190,140,255,0.36', '120,210,255,0.30'];" +
-            "  var R = dark ? ['255,80,120,0.24', '0,190,160,0.26', '255,120,40,0.18'] : ['255,170,140,0.40', '120,215,185,0.36', '255,140,200,0.28'];" +
-            "  strip('pm-amb-l').style.background = blob(t, 95, 30, 45, 25, 23, 0, L[0]) + ',' + blob(t, 85, 26, 55, 62, 29, 2, L[1]) + ',' + blob(t, 80, 24, 40, 88, 19, 4, L[2]);" +
-            "  strip('pm-amb-r').style.background = blob(t, 95, 30, 55, 30, 26, 1, R[0]) + ',' + blob(t, 85, 27, 45, 65, 21, 3, R[1]) + ',' + blob(t, 80, 24, 60, 90, 31, 5, R[2]);" +
+            "  var l = strip('pm-amb-l'), r = strip('pm-amb-r');" +
+            "  side(l, t, 0, dark ? ['70,95,255,0.36', '120,70,255,0.32', '0,140,255,0.30', '150,60,230,0.30']" +
+            "                     : ['110,150,255,0.40', '180,140,255,0.36', '110,200,255,0.34', '200,150,255,0.32']);" +
+            "  side(r, t, 2.6, dark ? ['255,80,130,0.28', '0,180,160,0.30', '255,120,50,0.24', '230,70,170,0.26']" +
+            "                      : ['255,165,140,0.40', '120,215,185,0.36', '255,140,195,0.32', '255,200,120,0.34']);" +
             " }" +
             " tick(); setInterval(tick, 125);" +
             "})();";
