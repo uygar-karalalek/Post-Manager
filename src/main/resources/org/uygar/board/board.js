@@ -141,7 +141,7 @@
   }
 
   function buildZoom() {
-    zoomBox.appendChild(button(ICON.minus, 'Riduci', 'Ctrl −', function () { zoomAt(cam.z / 1.2); }, 'small'));
+    zoomBox.appendChild(button(ICON.minus, 'Riduci', 'Ctrl −', function () { zoomSmooth(goalFrom().z / 1.2); }, 'small'));
     var pct = h('button', 'pm-btn small pct', '100%');
     pct.addEventListener('click', function (e) {
       var r = pct.getBoundingClientRect();
@@ -149,14 +149,14 @@
         { label: 'Adatta alla vista', key: 'Maiusc+1', icon: ICON.fit, run: fitAll },
         { label: 'Zoom sulla selezione', key: 'Maiusc+2', icon: ICON.zoom, run: fitSelection, disabled: !sel.length },
         { sep: true },
-        { label: '50%', run: function () { zoomAt(0.5); } }, { label: '100%', key: 'Ctrl+0', run: function () { zoomAt(1); } },
-        { label: '200%', run: function () { zoomAt(2); } }
+        { label: '50%', run: function () { zoomSmooth(0.5); } }, { label: '100%', key: 'Ctrl+0', run: function () { zoomSmooth(1); } },
+        { label: '200%', run: function () { zoomSmooth(2); } }
       ], r.left, r.top, true);
       e.stopPropagation();
     });
     tipFor(pct, 'Livello di zoom', '');
     zoomBox.appendChild(pct);
-    zoomBox.appendChild(button(ICON.plus, 'Ingrandisci', 'Ctrl +', function () { zoomAt(cam.z * 1.2); }, 'small'));
+    zoomBox.appendChild(button(ICON.plus, 'Ingrandisci', 'Ctrl +', function () { zoomSmooth(goalFrom().z * 1.2); }, 'small'));
     zoomBox.appendChild(h('div', 'pm-sep'));
     zoomBox.appendChild(button(ICON.fit, 'Adatta alla vista', 'Maiusc+1', fitAll, 'small'));
   }
@@ -205,22 +205,50 @@
     if (pct) pct.textContent = Math.round(cam.z * 100) + '%';
     renderOverlay();
   }
+  // Smooth movement: scrolling, pinching and zooming set where the view should go and the view glides
+  // there over a few frames. Steps that arrive separately (a touchpad sends the horizontal and the
+  // vertical part of a diagonal swipe as different events) become one fluid movement.
+  var goal = null, frame = 0, lastFrame = 0;
+  function goalFrom() { return goal || { x: cam.x, y: cam.y, z: cam.z }; }
+  function glide() { if (!frame) { lastFrame = 0; frame = requestAnimationFrame(step); } }
+  function step(now) {
+    frame = 0;
+    if (!goal) return;
+    var dt = lastFrame ? Math.min(now - lastFrame, 50) : 16.7; lastFrame = now;
+    var k = 1 - Math.pow(1 - 0.22, dt / 16.7);
+    // x, y and zoom move together in a straight line: the point under the pointer stays put while zooming
+    cam.x += (goal.x - cam.x) * k; cam.y += (goal.y - cam.y) * k; cam.z += (goal.z - cam.z) * k;
+    if (Math.abs(goal.x - cam.x) < .25 && Math.abs(goal.y - cam.y) < .25 && Math.abs(goal.z - cam.z) < .0004) { cam.x = goal.x; cam.y = goal.y; cam.z = goal.z; goal = null; }
+    applyCam();
+    if (goal) frame = requestAnimationFrame(function (t) { step(t); });
+  }
+  function stopGlide() { goal = null; }
+  function panBy(dx, dy) { var g = goalFrom(); g.x -= dx; g.y -= dy; goal = g; glide(); }
+  function zoomSmooth(z, sx, sy) {
+    var g = goalFrom();
+    z = clamp(z, 0.1, 4);
+    if (sx == null) { sx = innerWidth / 2; sy = innerHeight / 2; }
+    var wx = (sx - g.x) / g.z, wy = (sy - g.y) / g.z;
+    goal = { z: z, x: sx - wx * z, y: sy - wy * z };
+    glide();
+  }
   function toWorld(sx, sy) { return { x: (sx - cam.x) / cam.z, y: (sy - cam.y) / cam.z }; }
   function toScreen(wx, wy) { return { x: wx * cam.z + cam.x, y: wy * cam.z + cam.y }; }
   function zoomAt(z, sx, sy) {
+    stopGlide();
     z = clamp(z, 0.1, 4);
     if (sx == null) { sx = innerWidth / 2; sy = innerHeight / 2; }
     var w = toWorld(sx, sy);
     cam.z = z; cam.x = sx - w.x * z; cam.y = sy - w.y * z;
     applyCam();
   }
-  B.zoomBy = function (f, sx, sy) { zoomAt(cam.z * f, sx, sy); };
+  B.zoomBy = function (f, sx, sy) { zoomSmooth(goalFrom().z * f, sx, sy); };
   function viewRect(r, maxZ) {
-    if (!r) { cam = { x: innerWidth / 2, y: innerHeight / 2, z: 1 }; applyCam(); return; }
+    if (!r) { goal = { x: innerWidth / 2, y: innerHeight / 2, z: 1 }; glide(); return; }
     var pad = 80, availW = innerWidth - 2 * pad, availH = innerHeight - 2 * pad - 50;
     var z = clamp(Math.min(availW / Math.max(r.w, 1), availH / Math.max(r.h, 1)), 0.1, maxZ || 1);
-    cam.z = z; cam.x = innerWidth / 2 - (r.x + r.w / 2) * z; cam.y = (innerHeight - 50) / 2 - (r.y + r.h / 2) * z;
-    applyCam();
+    goal = { z: z, x: innerWidth / 2 - (r.x + r.w / 2) * z, y: (innerHeight - 50) / 2 - (r.y + r.h / 2) * z };
+    glide();
   }
   function fitAll() { viewRect(contentRect(allItems()), 1); }
   function fitSelection() { if (sel.length) viewRect(contentRect(sel), 2); }
@@ -625,7 +653,12 @@
   function startPan(e) {
     var sx = e.clientX, sy = e.clientY, cx = cam.x, cy = cam.y;
     viewport.classList.add('panning');
-    drag = { kind: 'pan', move: function (ev) { cam.x = cx + ev.clientX - sx; cam.y = cy + ev.clientY - sy; applyCam(); } };
+    stopGlide();
+    var pending = false;
+    drag = { kind: 'pan', move: function (ev) {
+      cam.x = cx + ev.clientX - sx; cam.y = cy + ev.clientY - sy;
+      if (!pending) { pending = true; requestAnimationFrame(function () { pending = false; applyCam(); }); }
+    } };
   }
 
   function startMarquee(e, p) {
@@ -1302,7 +1335,7 @@
       { label: 'Seleziona tutto', key: 'Ctrl+A', icon: ICON.select, run: selectAll, disabled: !allItems().length },
       { sep: true },
       { label: 'Adatta alla vista', key: 'Maiusc+1', icon: ICON.fit, run: fitAll },
-      { label: 'Zoom 100%', key: 'Ctrl+0', icon: ICON.zoom, run: function () { zoomAt(1, menuScreen.x, menuScreen.y); } },
+      { label: 'Zoom 100%', key: 'Ctrl+0', icon: ICON.zoom, run: function () { zoomSmooth(1, menuScreen.x, menuScreen.y); } },
       { label: 'Griglia di punti', icon: ICON.grid, check: grid, run: function () { grid = !grid; viewport.classList.toggle('grid', grid); send('grid', grid); } },
       { sep: true },
       { label: 'Annulla', key: 'Ctrl+Z', icon: ICON.undo, run: B.undo, disabled: hpos <= 0 }
@@ -1445,9 +1478,9 @@
       else if (c === 'l' && e.shiftKey) { e.preventDefault(); toggleLock(); }
       else if (k === ']' || k === '}') { e.preventDefault(); order(e.shiftKey ? 'front' : 'up'); }
       else if (k === '[' || k === '{') { e.preventDefault(); order(e.shiftKey ? 'back' : 'down'); }
-      else if (k === '0' && !e.shiftKey) { e.preventDefault(); zoomAt(1); }
-      else if (k === '+' || k === '=') { e.preventDefault(); zoomAt(cam.z * 1.2); }
-      else if (k === '-') { e.preventDefault(); zoomAt(cam.z / 1.2); }
+      else if (k === '0' && !e.shiftKey) { e.preventDefault(); zoomSmooth(1); }
+      else if (k === '+' || k === '=') { e.preventDefault(); zoomSmooth(goalFrom().z * 1.2); }
+      else if (k === '-') { e.preventDefault(); zoomSmooth(goalFrom().z / 1.2); }
       return;
     }
     if (e.altKey) return;
@@ -1477,13 +1510,12 @@
     closeMenu();
     if (e.ctrlKey || e.metaKey) {
       var dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
-      zoomAt(cam.z * Math.exp(-dy * 0.0022), e.clientX, e.clientY);
+      zoomSmooth(goalFrom().z * Math.exp(-dy * 0.0022), e.clientX, e.clientY);
       return;
     }
     var mult = e.deltaMode === 1 ? 30 : 1, dx = e.deltaX * mult, dy2 = e.deltaY * mult;
     if (e.shiftKey && !dx) { dx = dy2; dy2 = 0; }
-    cam.x -= dx; cam.y -= dy2;
-    applyCam();
+    panBy(dx, dy2);
   }
 
   function onDouble(e) {
@@ -1555,6 +1587,8 @@
       applyCam();
     } else if (els.children.length) fitAll();
     else { cam = { x: innerWidth / 2, y: innerHeight / 2, z: 1 }; applyCam(); }
+    // a document opens where it is, without gliding there
+    if (goal) { cam = goal; goal = null; applyCam(); }
     commit();
     B.version = 0;
     updateHint();
