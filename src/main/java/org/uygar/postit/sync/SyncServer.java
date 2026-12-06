@@ -32,7 +32,8 @@ import java.util.function.Predicate;
  *
  * What changed is known from postit.modified and sync_deleted, kept up to date by triggers in the
  * database itself, so every way the app writes is covered. Nothing is ever overwritten silently:
- * a document changed on both sides since the last sync is kept twice ("... (dal telefono)").
+ * a document changed on both sides since the last sync is kept twice ("... (dal telefono)"): the
+ * original and one copy per device, which a later conflict from the same device updates.
  */
 public final class SyncServer {
 
@@ -71,6 +72,23 @@ public final class SyncServer {
         SyncServer server = new SyncServer(listener);
         try {
             server.prepareDatabase();
+            try (Connection connection = server.connect()) {
+                connection.setAutoCommit(false);
+                int tidied;
+                try {
+                    tidied = tidyCopies(connection);
+                    connection.commit();
+                } catch (SQLException | RuntimeException e) {
+                    connection.rollback();
+                    throw e;
+                }
+                if (tidied > 0) {
+                    System.err.println("Sync: " + tidied + " copie doppie sistemate");
+                    server.changedOnFx(true);
+                }
+            } catch (SQLException | RuntimeException e) {
+                System.err.println("Sync: copie non sistemate: " + e); // rolled back: nothing changed
+            }
             server.loadTokens();
             server.startHttp();
             server.startDiscovery();
@@ -126,6 +144,69 @@ public final class SyncServer {
             s.execute("CREATE TRIGGER IF NOT EXISTS postit_sync_delete AFTER DELETE ON postit BEGIN "
                     + "INSERT OR REPLACE INTO sync_deleted (creationDate, deletedAt) VALUES (OLD.creationDate, " + STAMP + "); END");
         }
+    }
+
+    private static final String[] CONTENT = {"text", "document", "colore", "endDate", "done", "priority", "postId"};
+
+    /**
+     * Tidies the copies that older versions made: a copy with exactly the same content as another
+     * document with the same title is removed (nothing is lost: the other one has the same text), and
+     * "Titolo (da A) (da B)" becomes "Titolo (da B)". Returns how many documents changed.
+     */
+    static int tidyCopies(Connection connection) throws SQLException {
+        List<String[]> rows = new ArrayList<>(); // creationDate, title, content...
+        try (Statement s = connection.createStatement(); ResultSet r = s.executeQuery(
+                "SELECT creationDate, title, " + String.join(", ", CONTENT) + " FROM postit ORDER BY creationDate")) {
+            while (r.next()) {
+                String[] row = new String[2 + CONTENT.length];
+                for (int i = 0; i < row.length; i++) row[i] = r.getString(i + 1);
+                rows.add(row);
+            }
+        }
+        Map<String, List<String[]>> same = new LinkedHashMap<>();
+        for (String[] row : rows) {
+            StringBuilder key = new StringBuilder(baseTitle(row[1]));
+            for (int i = 2; i < row.length; i++) key.append('\u0000').append(row[i] == null ? "\u0001" : row[i]);
+            same.computeIfAbsent(key.toString(), k -> new ArrayList<>()).add(row);
+        }
+        int changed = 0;
+        Set<String> titles = new HashSet<>();
+        for (String[] row : rows) titles.add(row[1]);
+        for (List<String[]> group : same.values()) {
+            if (group.size() < 2) continue;
+            // kept: the one with the shortest title (the original), the oldest if equal
+            String[] keep = group.get(0);
+            for (String[] row : group) if (row[1].length() < keep[1].length()) keep = row;
+            for (String[] row : group) {
+                if (row == keep || baseTitle(row[1]).equals(row[1])) continue; // only copies are removed
+                try (PreparedStatement p = connection.prepareStatement("DELETE FROM postit WHERE creationDate = ?")) {
+                    p.setString(1, row[0]);
+                    p.executeUpdate();
+                }
+                titles.remove(row[1]);
+                row[1] = null;
+                changed++;
+            }
+        }
+        for (String[] row : rows) {
+            if (row[1] == null) continue;
+            String base = baseTitle(row[1]);
+            if (!row[1].startsWith(base)) continue;
+            String marks = row[1].substring(base.length());
+            int last = marks.lastIndexOf(" (da");
+            if (last <= 0) continue; // one mark at most
+            String shorter = base + marks.substring(last);
+            if (titles.contains(shorter)) continue;
+            try (PreparedStatement p = connection.prepareStatement("UPDATE postit SET title = ? WHERE creationDate = ?")) {
+                p.setString(1, shorter);
+                p.setString(2, row[0]);
+                p.executeUpdate();
+            }
+            titles.remove(row[1]);
+            titles.add(shorter);
+            changed++;
+        }
+        return changed;
     }
 
     static String now(Connection connection) throws SQLException {
@@ -219,7 +300,7 @@ public final class SyncServer {
                         insert(connection, item, key, postFor(connection, item, fallbackPost)); // new, or deleted on the PC meanwhile: kept
                         applied++;
                         result(results, key, "salvato", find(connection, key));
-                    } else if (sameContent(current, item)) {
+                    } else if (sameContent(current, withPost(connection, item, fallbackPost))) {
                         applied++;
                         result(results, key, "salvato", current);
                     } else if (Objects.equals(string(current, "modified"), base) && !openOnPc.test(key)) {
@@ -227,13 +308,24 @@ public final class SyncServer {
                         applied++;
                         result(results, key, "salvato", find(connection, key));
                     } else {
-                        String copyKey = LocalDateTime.now().toString();
-                        while (find(connection, copyKey) != null) copyKey = LocalDateTime.now().plusNanos(RANDOM.nextInt(1000) * 1000L).toString();
-                        JsonObject copy = item.deepCopy();
-                        String title = string(item, "title") == null ? "" : string(item, "title");
+                        // One copy per device: the version of the device that sent it. A later conflict from the
+                        // same device updates that copy instead of adding another one.
+                        String title = baseTitle(string(item, "title"));
+                        JsonObject copy = withPost(connection, item, fallbackPost);
                         copy.addProperty("title", (title + suffix).strip());
-                        insert(connection, copy, copyKey, postFor(connection, item, fallbackPost));
-                        copies++;
+                        String copyKey = copyOf(connection, key, string(copy, "title"));
+                        if (copyKey != null && openOnPc.test(copyKey)) copyKey = null; // being edited here: never touched
+                        JsonObject old = copyKey == null ? null : find(connection, copyKey);
+                        if (old != null && !sameContent(old, copy) && !keepReplaced(old)) copyKey = null; // not kept: a new copy
+                        boolean changed = old == null || !sameContent(old, copy);
+                        if (copyKey == null) {
+                            copyKey = LocalDateTime.now().toString();
+                            while (find(connection, copyKey) != null) copyKey = LocalDateTime.now().plusNanos(RANDOM.nextInt(1000) * 1000L).toString();
+                            insert(connection, copy, copyKey, copy.get("postId").getAsInt());
+                        } else if (!sameContent(old, copy)) {
+                            update(connection, copy, copyKey, copy.get("postId").getAsInt());
+                        }
+                        if (changed) copies++;
                         // The phone takes the PC's version of this one, and gets its own text back as the copy
                         result(results, key, "copia", current);
                         result(results, copyKey, "copia", find(connection, copyKey));
@@ -268,6 +360,44 @@ public final class SyncServer {
         answer.addProperty("kept", kept);
         answer.add("results", results);
         return answer;
+    }
+
+    /** The title without the " (da PC)" / " (dal telefono)" marks that conflict copies get. */
+    static String baseTitle(String title) {
+        return title == null ? "" : title.replaceAll("(\\s*\\((da [^()]+|dal telefono)\\))+\\s*$", "").strip();
+    }
+
+    /** The existing copy with this title (another document than the original), or null. */
+    private static String copyOf(Connection connection, String originalKey, String copyTitle) throws SQLException {
+        try (PreparedStatement p = connection.prepareStatement(
+                "SELECT creationDate FROM postit WHERE title = ? AND creationDate <> ? ORDER BY creationDate LIMIT 1")) {
+            p.setString(1, copyTitle);
+            p.setString(2, originalKey);
+            try (ResultSet r = p.executeQuery()) {
+                return r.next() ? r.getString(1) : null;
+            }
+        }
+    }
+
+    /** The item with this PC's id for its post (another PC sends the post's name, its ids differ). */
+    private static JsonObject withPost(Connection connection, JsonObject item, int fallback) throws SQLException {
+        JsonObject copy = item.deepCopy();
+        copy.addProperty("postId", postFor(connection, item, fallback));
+        return copy;
+    }
+
+    /** Before a copy is replaced by a newer version from the same device, its text is kept in a file. */
+    static boolean keepReplaced(JsonObject old) {
+        try {
+            Path dir = AppPaths.dataDir().resolve("sync-versioni-sostituite");
+            Files.createDirectories(dir);
+            String name = LocalDateTime.now().toString().replace(':', '-') + ".json";
+            Files.writeString(dir.resolve(name), GSON.toJson(old), StandardCharsets.UTF_8);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            System.err.println("Sync: versione sostituita non salvata: " + e);
+            return false;
+        }
     }
 
     private static void result(JsonArray results, String key, String status, JsonObject item) {
