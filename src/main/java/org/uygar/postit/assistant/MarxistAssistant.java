@@ -1,0 +1,148 @@
+package org.uygar.postit.assistant;
+
+import org.uygar.postit.integrations.ai.OllamaClient;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+/**
+ * Builds the prompts of the marxist.com assistant and runs them on a model in Ollama.
+ * Two ways to bring in the knowledge of the site, to compare:
+ * search in the articles (RAG: the best passages go in the prompt) and the model trained on the articles.
+ */
+public final class MarxistAssistant {
+
+    /** The model trained on Colab (Qwen3-8B + LoRA on 3000 marxist.com articles), created in Ollama from the GGUF. */
+    public static final String TRAINED_MODEL = "marxist-qwen3:8b";
+
+    public enum Task {
+        ANSWER("Rispondi a una domanda", "La tua domanda", 0.3),
+        WRITE("Scrivi un articolo", "Titolo o argomento dell'articolo", 0.7),
+        REWORK("Rielabora un testo", "Cosa fare col testo (es. \"rendilo più chiaro e aggiungi l'analisi di classe\")", 0.4),
+        QUESTIONS("Fammi domande su un argomento", "L'argomento da approfondire", 0.6);
+
+        public final String label, hint;
+        final double temperature;
+
+        Task(String label, String hint, double temperature) {
+            this.label = label;
+            this.hint = hint;
+            this.temperature = temperature;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    public enum Engine {
+        RAG("Ricerca negli articoli + modello normale", true, false),
+        TRAINED("Modello addestrato", false, true),
+        TRAINED_RAG("Modello addestrato + ricerca negli articoli", true, true);
+
+        public final String label;
+        public final boolean search, trained;
+
+        Engine(String label, boolean search, boolean trained) {
+            this.label = label;
+            this.search = search;
+            this.trained = trained;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    private static final int PASSAGE_CHARS = 1200;
+
+    private final OllamaClient ollama;
+
+    public MarxistAssistant(OllamaClient ollama) {
+        this.ollama = ollama;
+    }
+
+    public String modelOf(Engine engine) {
+        return engine.trained ? TRAINED_MODEL : ollama.chatModel();
+    }
+
+    /** The text the passages are searched with. */
+    public static String searchText(Task task, String request, String text) {
+        if (task == Task.REWORK && text != null && !text.isBlank())
+            return (request + "\n" + text.substring(0, Math.min(text.length(), 600))).strip();
+        return request.strip();
+    }
+
+    /** The passages closest to the request (empty list when the index is not installed). */
+    public List<MarxistIndex.Passage> search(Task task, String request, String text) throws IOException, InterruptedException {
+        var index = MarxistIndex.get();
+        if (index.isEmpty()) return List.of();
+        float[] query = ollama.embed(index.get().embeddingModel(),
+                List.of(index.get().queryPrefix() + searchText(task, request, text))).get(0);
+        return index.get().search(query, 5, 1);
+    }
+
+    /** Runs one engine; {@code passages} is ignored by the engines that don't search. */
+    public String run(Task task, Engine engine, String request, String text, List<MarxistIndex.Passage> passages,
+                      String keepAlive, Consumer<String> onText, BooleanSupplier cancelled)
+            throws IOException, InterruptedException {
+        List<MarxistIndex.Passage> used = engine.search ? passages : List.of();
+        String system = engine.trained ? null : system(task, !used.isEmpty());
+        String user = user(task, engine, request, text, used);
+        int context = user.length() / 3 + 2048 > 4096 ? 8192 : 4096;
+        return ollama.chatStream(modelOf(engine), system, user, task.temperature, context, keepAlive, onText, cancelled);
+    }
+
+    private static String system(Task task, boolean withPassages) {
+        String sources = withPassages
+                ? " Base yourself on the numbered passages from marxist.com articles in the message and cite them like [1], [2]."
+                + " If the passages don't cover something, say so instead of inventing facts."
+                : "";
+        String role = "You are an assistant for Marxist political education, close to the In Defence of Marxism website (marxist.com)."
+                + sources + " Always write in the same language as the user's request.";
+        switch (task) {
+            case ANSWER:
+                return role + " Start with a direct answer in a few sentences, then list the main points, each with its source.";
+            case WRITE:
+                return role + " Write a complete article in the style of marxist.com: a strong title, a clear argument, concrete facts, a conclusion that points to what is to be done.";
+            case REWORK:
+                return role + " Rework the user's text following their instruction. Keep its meaning and language; strengthen the analysis where the passages help.";
+            case QUESTIONS:
+            default:
+                return role + " Ask the user 8 sharp questions on the topic for a study or discussion group, from basic to deep. After each, one short line saying where the answer can be found.";
+        }
+    }
+
+    static String user(Task task, Engine engine, String request, String text, List<MarxistIndex.Passage> passages) {
+        StringBuilder prompt = new StringBuilder();
+        if (!passages.isEmpty()) {
+            prompt.append("Passages from marxist.com:\n\n");
+            for (int i = 0; i < passages.size(); i++) {
+                MarxistIndex.Passage p = passages.get(i);
+                String body = p.text.length() > PASSAGE_CHARS ? p.text.substring(0, PASSAGE_CHARS) + "…" : p.text;
+                prompt.append('[').append(i + 1).append("] ").append(p.title);
+                if (!p.date.isBlank()) prompt.append(" (").append(p.date).append(')');
+                prompt.append('\n').append(body.strip()).append("\n\n");
+            }
+            prompt.append("---\n\n");
+        }
+        String req = request.strip();
+        switch (task) {
+            case WRITE:
+                // The trained model learned exactly this request
+                if (engine.trained) return prompt + "Write an article titled \"" + req + "\".";
+                return prompt + "Write an article: " + req;
+            case REWORK:
+                return prompt + "Instruction: " + req + "\n\nText to rework:\n" + (text == null ? "" : text.strip());
+            case QUESTIONS:
+                return prompt + "Ask me 8 sharp questions to study this topic: " + req;
+            case ANSWER:
+            default:
+                return prompt + req;
+        }
+    }
+}

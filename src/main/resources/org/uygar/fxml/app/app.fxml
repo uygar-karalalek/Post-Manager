@@ -124,6 +124,7 @@
                   <Menu mnemonicParsing="true" text="_Servizi">
                      <items>
                         <MenuItem mnemonicParsing="false" onAction="#onBernStrikes" text="Monitora gli scioperi a Berna" />
+                        <MenuItem mnemonicParsing="false" onAction="#onMarxistAssistant" text="Assistente marxist.com..." />
                         <SeparatorMenuItem />
                         <MenuItem mnemonicParsing="false" onAction="#onSettings" text="Chiave ScrapingBee e webhook..." />
                      </items>

@@ -834,6 +834,13 @@ public class AppController extends BaseController {
         postGrid.refreshCounts(dataMiner);
     }
 
+    /** Servizi › Assistente marxist.com. */
+    @FXML
+    public void onMarxistAssistant() {
+        Main.current().map(Main::getIntegrationService).ifPresent(service ->
+                org.uygar.postit.assistant.AssistantWindow.show(getStage(), service.getOllama()));
+    }
+
     /** Creates (or opens) the post that watches strikes in Bern, and runs its services right away. */
     @FXML
     public void onBernStrikes() {

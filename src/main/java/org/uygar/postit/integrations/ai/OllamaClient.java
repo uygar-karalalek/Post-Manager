@@ -100,6 +100,84 @@ public class OllamaClient {
         return vectors;
     }
 
+    /** Embedding vectors made by the given model. */
+    public List<float[]> embed(String model, List<String> texts) throws IOException, InterruptedException {
+        JsonObject body = new JsonObject();
+        body.addProperty("model", model);
+        JsonArray input = new JsonArray();
+        texts.forEach(input::add);
+        body.add("input", input);
+        body.addProperty("keep_alive", "10m");
+        JsonObject response = send("POST", "/api/embed", body, Duration.ofMinutes(3));
+        List<float[]> vectors = new ArrayList<>();
+        for (JsonElement row : response.getAsJsonArray("embeddings")) {
+            JsonArray values = row.getAsJsonArray();
+            float[] vector = new float[values.size()];
+            for (int i = 0; i < vector.length; i++) vector[i] = values.get(i).getAsFloat();
+            vectors.add(vector);
+        }
+        return vectors;
+    }
+
+    /**
+     * A chat whose answer arrives piece by piece: {@code onText} gets every piece as soon as the model writes it.
+     * Stops early (and returns what was written) when {@code cancelled} becomes true.
+     * {@code keepAlive} "0" frees the memory right after the answer.
+     */
+    public String chatStream(String model, String system, String user, double temperature, int numCtx, String keepAlive,
+                             java.util.function.Consumer<String> onText, java.util.function.BooleanSupplier cancelled)
+            throws IOException, InterruptedException {
+        JsonObject body = new JsonObject();
+        body.addProperty("model", model);
+        body.addProperty("stream", true);
+        body.addProperty("keep_alive", keepAlive);
+        JsonObject options = new JsonObject();
+        options.addProperty("temperature", temperature);
+        options.addProperty("num_ctx", numCtx);
+        body.add("options", options);
+        JsonArray messages = new JsonArray();
+        if (system != null && !system.isBlank()) messages.add(message("system", system));
+        messages.add(message("user", user));
+        body.add("messages", messages);
+        HttpRequest request = HttpRequest.newBuilder(URI.create(base() + "/api/chat")).timeout(Duration.ofMinutes(30))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build();
+        HttpResponse<java.io.InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        StringBuilder text = new StringBuilder();
+        try (java.io.BufferedReader lines = new java.io.BufferedReader(
+                new java.io.InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
+            if (response.statusCode() >= 400) {
+                StringBuilder error = new StringBuilder();
+                for (String line; (line = lines.readLine()) != null; ) error.append(line);
+                throw new IOException(ollamaError(response.statusCode(), error.toString()));
+            }
+            for (String line; (line = lines.readLine()) != null; ) {
+                if (cancelled.getAsBoolean()) break;
+                if (line.isBlank()) continue;
+                JsonObject chunk = JsonParser.parseString(line).getAsJsonObject();
+                if (chunk.has("error")) throw new IOException(chunk.get("error").getAsString());
+                if (chunk.has("message")) {
+                    String piece = chunk.getAsJsonObject("message").get("content").getAsString();
+                    if (!piece.isEmpty()) {
+                        text.append(piece);
+                        onText.accept(piece);
+                    }
+                }
+                if (chunk.has("done") && chunk.get("done").getAsBoolean()) break;
+            }
+        }
+        return text.toString();
+    }
+
+    private static String ollamaError(int status, String body) {
+        try {
+            JsonObject json = JsonParser.parseString(body).getAsJsonObject();
+            if (json.has("error")) body = json.get("error").getAsString();
+        } catch (Exception ignored) {
+        }
+        return "Ollama ha risposto " + status + ": " + body;
+    }
+
     private static JsonObject message(String role, String content) {
         JsonObject message = new JsonObject();
         message.addProperty("role", role);
