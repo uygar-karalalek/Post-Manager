@@ -107,7 +107,8 @@ public class OllamaClient {
         JsonArray input = new JsonArray();
         texts.forEach(input::add);
         body.add("input", input);
-        body.addProperty("keep_alive", "10m");
+        // Out of memory at once: the 8B chat model that comes next needs the space
+        body.addProperty("keep_alive", "0");
         JsonObject response = send("POST", "/api/embed", body, Duration.ofMinutes(3));
         List<float[]> vectors = new ArrayList<>();
         for (JsonElement row : response.getAsJsonArray("embeddings")) {
