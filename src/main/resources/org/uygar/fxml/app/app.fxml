@@ -124,7 +124,9 @@
                   <Menu mnemonicParsing="true" text="_Servizi">
                      <items>
                         <MenuItem mnemonicParsing="false" onAction="#onBernStrikes" text="Monitora gli scioperi a Berna" />
-                        <MenuItem mnemonicParsing="false" onAction="#onMarxistAssistant" text="Assistente marxist.com..." />
+                        <MenuItem mnemonicParsing="false" onAction="#onMarxistAssistant" text="Assistente marxist.com...">
+                           <accelerator><KeyCodeCombination alt="UP" code="J" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
                         <SeparatorMenuItem />
                         <MenuItem mnemonicParsing="false" onAction="#onSettings" text="Chiave ScrapingBee e webhook..." />
                      </items>
@@ -165,6 +167,12 @@
                         <Label maxWidth="Infinity" styleClass="post-row-name" text="Agenda" HBox.hgrow="ALWAYS" />
                         <Label fx:id="agendaExpired" styleClass="post-row-expired" />
                         <Label fx:id="agendaToday" styleClass="post-row-count" />
+                     </children>
+                  </HBox>
+                  <HBox fx:id="assistantRow" alignment="CENTER_LEFT" onMouseClicked="#onMarxistAssistant" spacing="10.0" styleClass="post-row, agenda-row, assistant-row">
+                     <children>
+                        <Label styleClass="post-avatar, assistant-avatar" text="★" />
+                        <Label maxWidth="Infinity" styleClass="post-row-name" text="Assistente marxist.com" HBox.hgrow="ALWAYS" />
                      </children>
                   </HBox>
                   <HBox alignment="CENTER_LEFT" spacing="6.0" styleClass="sidebar-heading">

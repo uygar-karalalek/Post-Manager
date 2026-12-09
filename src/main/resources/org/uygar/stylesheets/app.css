@@ -255,3 +255,9 @@
     -fx-background-color: -pm-text;
     -fx-text-fill: -pm-bg;
 }
+
+/* The marxist.com assistant, under the agenda */
+.assistant-avatar {
+    -fx-background-color: #c62828;
+    -fx-text-fill: white;
+}

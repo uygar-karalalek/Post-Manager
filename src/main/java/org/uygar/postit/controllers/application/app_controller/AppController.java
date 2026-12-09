@@ -84,7 +84,7 @@ public class AppController extends BaseController {
     public VBox emptyWorkspace;
 
     @FXML
-    public HBox agendaRow;
+    public HBox agendaRow, assistantRow;
     @FXML
     public Label agendaExpired, agendaToday;
 
@@ -164,6 +164,8 @@ public class AppController extends BaseController {
         });
 
         application.addEventFilter(KeyEvent.KEY_PRESSED, this::onShortcut);
+        Tooltip.install(assistantRow, new Tooltip("Domande, articoli, testi da rielaborare e domande di studio "
+                + "sugli articoli di marxist.com (Ctrl+J)"));
         searchField.setOnKeyPressed(event -> {
             switch (event.getCode()) {
                 case DOWN:
@@ -386,6 +388,7 @@ public class AppController extends BaseController {
                 new String[]{"Ctrl+1 … 9", "Apri uno dei primi nove post"},
                 new String[]{"Alt+↑  ·  Alt+↓", "Post precedente, successivo"},
                 new String[]{"Ctrl+0", "Agenda"},
+                new String[]{"Ctrl+J", "Assistente marxist.com"},
                 new String[]{"Cerca e vista"},
                 new String[]{"Ctrl+K", "Cerca un post"},
                 new String[]{"Ctrl+F", "Cerca nei post-it"},

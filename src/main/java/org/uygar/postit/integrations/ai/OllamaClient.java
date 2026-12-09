@@ -143,10 +143,39 @@ public class OllamaClient {
         HttpRequest request = HttpRequest.newBuilder(URI.create(base() + "/api/chat")).timeout(Duration.ofMinutes(30))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build();
-        HttpResponse<java.io.InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        // Stopping must work also while the model is loading or reading the prompt, when nothing arrives:
+        // cancelling the request (or closing the stream) drops the connection, and Ollama stops too
+        java.util.concurrent.CompletableFuture<HttpResponse<java.io.InputStream>> pending =
+                http.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream());
+        HttpResponse<java.io.InputStream> response = null;
+        while (response == null) {
+            if (cancelled.getAsBoolean()) {
+                pending.cancel(true);
+                pending.thenAccept(late -> closeQuietly(late.body()));
+                return "";
+            }
+            try {
+                response = pending.get(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.TimeoutException waiting) {
+                // still waiting for the first answer
+            } catch (java.util.concurrent.ExecutionException e) {
+                throw e.getCause() instanceof IOException ? (IOException) e.getCause() : new IOException(e.getCause());
+            }
+        }
+        java.io.InputStream stream = response.body();
+        Thread watcher = new Thread(() -> {
+            try {
+                while (!cancelled.getAsBoolean()) Thread.sleep(200);
+                closeQuietly(stream);
+            } catch (InterruptedException finished) {
+                // the answer is complete
+            }
+        }, "ollama-stop");
+        watcher.setDaemon(true);
+        watcher.start();
         StringBuilder text = new StringBuilder();
         try (java.io.BufferedReader lines = new java.io.BufferedReader(
-                new java.io.InputStreamReader(response.body(), StandardCharsets.UTF_8))) {
+                new java.io.InputStreamReader(stream, StandardCharsets.UTF_8))) {
             if (response.statusCode() >= 400) {
                 StringBuilder error = new StringBuilder();
                 for (String line; (line = lines.readLine()) != null; ) error.append(line);
@@ -166,8 +195,19 @@ public class OllamaClient {
                 }
                 if (chunk.has("done") && chunk.get("done").getAsBoolean()) break;
             }
+        } catch (IOException e) {
+            if (!cancelled.getAsBoolean()) throw e;     // closed by the Stop button: what was written stays
+        } finally {
+            watcher.interrupt();
         }
         return text.toString();
+    }
+
+    private static void closeQuietly(java.io.InputStream stream) {
+        try {
+            stream.close();
+        } catch (IOException ignored) {
+        }
     }
 
     private static String ollamaError(int status, String body) {
