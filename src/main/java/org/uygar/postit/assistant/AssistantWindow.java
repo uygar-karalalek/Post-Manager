@@ -32,6 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class AssistantWindow {
 
     private static final String COMPARE = "Confronta tutti e tre";
+    private static final String SEARCH_ONLY = "Solo ricerca negli articoli (subito, senza modello)";
     private static AssistantWindow open;
 
     private final Stage stage = new Stage();
@@ -65,6 +66,7 @@ public final class AssistantWindow {
         taskChoice.getItems().setAll(MarxistAssistant.Task.values());
         taskChoice.setValue(MarxistAssistant.Task.ANSWER);
         for (MarxistAssistant.Engine engine : MarxistAssistant.Engine.values()) engineChoice.getItems().add(engine.label);
+        engineChoice.getItems().add(0, SEARCH_ONLY);
         engineChoice.getItems().add(COMPARE);
         engineChoice.setValue(COMPARE);
         HBox choices = new HBox(10, field("Compito", taskChoice), field("Con", engineChoice));
@@ -232,6 +234,16 @@ public final class AssistantWindow {
             status.setText("Incolla il testo da rielaborare.");
             return;
         }
+        if (SEARCH_ONLY.equals(engineChoice.getValue())) {
+            TextArea area = setPanes(List.of("Passaggi più vicini, dagli articoli di marxist.com")).get(0);
+            sources.getChildren().clear();
+            running = true;
+            ask.setDisable(true);
+            Thread worker = new Thread(() -> searchOnly(task, req, body, area), "marxist-search");
+            worker.setDaemon(true);
+            worker.start();
+            return;
+        }
         List<MarxistAssistant.Engine> engines = new ArrayList<>();
         if (COMPARE.equals(engineChoice.getValue())) engines.addAll(List.of(MarxistAssistant.Engine.values()));
         else for (MarxistAssistant.Engine engine : MarxistAssistant.Engine.values())
@@ -249,6 +261,53 @@ public final class AssistantWindow {
         Thread worker = new Thread(() -> work(task, req, body, engines, areas), "marxist-assistant");
         worker.setDaemon(true);
         worker.start();
+    }
+
+    /** Only the search: the passages themselves, at once, with no model to load. */
+    private void searchOnly(MarxistAssistant.Task task, String req, String body, TextArea area) {
+        try {
+            if (!MarxistIndex.isInstalled()) {
+                ui(() -> status.setText("L'indice degli articoli non c'è: metti embeddings.npy, passaggi.jsonl e info.json in "
+                        + MarxistIndex.folder() + "."));
+                return;
+            }
+            ui(() -> status.setText("Cerco negli articoli…"));
+            long t = System.nanoTime();
+            List<MarxistIndex.Passage> found = assistant.search(task, req, body, 10, 2);
+            double seconds = (System.nanoTime() - t) / 1e9;
+            // Numbered by article, as in the list below; a second passage of the same article follows the first
+            List<String> urls = new ArrayList<>();
+            List<MarxistIndex.Passage> articles = new ArrayList<>();
+            for (MarxistIndex.Passage p : found)
+                if (!urls.contains(p.url)) {
+                    urls.add(p.url);
+                    articles.add(p);
+                }
+            StringBuilder out = new StringBuilder();
+            for (int n = 0; n < urls.size(); n++) {
+                MarxistIndex.Passage first = articles.get(n);
+                out.append('[').append(n + 1).append("] ").append(first.title);
+                if (!first.date.isBlank()) out.append(" — ").append(first.date);
+                if (!first.author.isBlank()) out.append(" — ").append(first.author);
+                out.append('\n').append(first.url).append("\n\n");
+                for (MarxistIndex.Passage p : found)
+                    if (p.url.equals(urls.get(n))) out.append(p.text.strip()).append("\n\n");
+                out.append("――――――――\n\n");
+            }
+            ui(() -> {
+                showSources(articles, seconds);
+                area.setText(out.toString());
+                area.positionCaret(0);
+                area.setScrollTop(0);
+            });
+        } catch (Exception e) {
+            ui(() -> status.setText("Errore: " + e.getMessage()));
+        } finally {
+            ui(() -> {
+                running = false;
+                ask.setDisable(false);
+            });
+        }
     }
 
     private void work(MarxistAssistant.Task task, String req, String body, List<MarxistAssistant.Engine> engines, List<TextArea> areas) {
@@ -281,17 +340,43 @@ public final class AssistantWindow {
                 // When comparing, a model that is not needed next leaves the memory at once
                 boolean nextSameModel = i + 1 < engines.size() && assistant.modelOf(engines.get(i + 1)).equals(model);
                 String keepAlive = engines.size() > 1 && !nextSameModel ? "0" : "10m";
-                ui(() -> status.setText("Scrive " + model + "… (se non è già in memoria lo carica: può volerci un minuto)"));
                 long t = System.nanoTime();
+                // Until the first word the model loads and reads the prompt (with the passages: 1-2 minutes
+                // on a computer without a graphics card): say so in the empty box, with the seconds going by
+                boolean reads = engine.search && !passages.isEmpty();
+                int read = passages.size();
+                AtomicBoolean started = new AtomicBoolean();
+                javafx.animation.Timeline waiting = new javafx.animation.Timeline(new javafx.animation.KeyFrame(
+                        javafx.util.Duration.seconds(1), e -> {
+                    long seconds = (System.nanoTime() - t) / 1_000_000_000L;
+                    area.setPromptText((reads ? "⏳ Legge i " + read + " passaggi degli articoli prima di scrivere: "
+                            + "senza scheda grafica ci vuole 1–2 minuti."
+                            : "⏳ Carica il modello e prepara la risposta…") + "\n\n" + seconds + " s");
+                }));
+                waiting.setCycleCount(javafx.animation.Animation.INDEFINITE);
+                ui(() -> {
+                    status.setText("Scrive " + model + "…");
+                    area.setPromptText(reads ? "⏳ Legge i " + read + " passaggi degli articoli prima di scrivere…" : "⏳ Carica il modello…");
+                    waiting.play();
+                });
                 try {
-                    answers[i] = assistant.run(task, engine, req, body, passages, keepAlive,
-                            piece -> ui(() -> area.appendText(piece)), cancelled::get);
+                    answers[i] = assistant.run(task, engine, req, body, passages, keepAlive, piece -> ui(() -> {
+                        if (started.compareAndSet(false, true)) {
+                            waiting.stop();
+                            area.setPromptText("");
+                        }
+                        area.appendText(piece);
+                    }), cancelled::get);
                 } catch (Exception e) {
                     String hint = String.valueOf(e.getMessage()).toLowerCase().contains("memory")
                             ? "\n\nNon c'è abbastanza memoria libera: chiudi qualche programma e riprova." : "";
                     answers[i] = "Errore: " + e.getMessage() + hint;
                     ui(() -> area.appendText("\n\n" + answers[pane]));
                 }
+                ui(() -> {
+                    waiting.stop();
+                    area.setPromptText("");
+                });
                 times[i] = String.format("%.0f s", (System.nanoTime() - t) / 1e9);
                 ui(() -> header(pane).setText(header(pane).getText() + "  (" + times[pane] + ")"));
             }

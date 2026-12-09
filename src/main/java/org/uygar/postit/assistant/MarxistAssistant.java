@@ -79,11 +79,17 @@ public final class MarxistAssistant {
 
     /** The passages closest to the request (empty list when the index is not installed). */
     public List<MarxistIndex.Passage> search(Task task, String request, String text) throws IOException, InterruptedException {
+        return search(task, request, text, 5, 1);
+    }
+
+    /** At most {@code perArticle} passages from each of at most {@code articles} articles. */
+    public List<MarxistIndex.Passage> search(Task task, String request, String text, int articles, int perArticle)
+            throws IOException, InterruptedException {
         var index = MarxistIndex.get();
         if (index.isEmpty()) return List.of();
         float[] query = ollama.embed(index.get().embeddingModel(),
                 List.of(index.get().queryPrefix() + searchText(task, request, text))).get(0);
-        return index.get().search(query, 5, 1);
+        return index.get().search(query, articles, perArticle);
     }
 
     /** Runs one engine; {@code passages} is ignored by the engines that don't search. */
@@ -93,7 +99,9 @@ public final class MarxistAssistant {
         List<MarxistIndex.Passage> used = engine.search ? passages : List.of();
         String system = engine.trained ? null : system(task, !used.isEmpty());
         String user = user(task, engine, request, text, used);
-        int context = user.length() / 3 + 2048 > 4096 ? 8192 : 4096;
+        // 4096 tokens hold the 5 passages and the answer; the same size for every request keeps the model
+        // in memory between one request and the next (a different size makes Ollama load it again)
+        int context = user.length() / 3 + 2048 > 4096 + 2048 ? 8192 : 4096;
         return ollama.chatStream(modelOf(engine), system, user, task.temperature, context, keepAlive, onText, cancelled);
     }
 
