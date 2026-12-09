@@ -47,7 +47,9 @@ public final class MarxistIndex {
         Passage(int row, float score, JsonObject json) {
             this.row = row;
             this.score = score;
-            this.title = str(json, "title");
+            // A chapter of a book is called "Book › Chapter": "Introduction" alone says nothing
+            String book = str(json, "book"), chapter = str(json, "title");
+            this.title = book.isBlank() || chapter.startsWith(book) ? chapter : book + " › " + chapter;
             this.url = str(json, "url");
             this.date = str(json, "date");
             this.author = str(json, "author");
