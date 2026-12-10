@@ -258,6 +258,12 @@
 
 /* The marxist.com assistant, under the agenda */
 .assistant-avatar {
-    -fx-background-color: #c62828;
-    -fx-text-fill: white;
+    -fx-background-color: linear-gradient(to bottom right, #8e0e0e, #e53935);
+    -fx-text-fill: #ffd54f;
+    -fx-font-weight: bold;
+    -fx-effect: dropshadow(gaussian, rgba(183, 28, 28, 0.35), 5, 0.1, 0, 1);
+}
+
+.assistant-row .post-row-name {
+    -fx-font-weight: bold;
 }

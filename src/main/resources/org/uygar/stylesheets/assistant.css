@@ -1,0 +1,178 @@
+/* The marxist.com assistant: red and gold, on top of the theme's colors (light, dark and blue) */
+
+.ai-hero {
+    -fx-background-color: linear-gradient(to right, #8e0e0e 0%, #c62828 55%, #e53935 100%);
+    -fx-background-radius: 14;
+    -fx-padding: 16 20 16 16;
+    -fx-effect: dropshadow(gaussian, rgba(142, 14, 14, 0.35), 14, 0.1, 0, 3);
+}
+
+.ai-badge {
+    -fx-min-width: 46;
+    -fx-min-height: 46;
+    -fx-max-width: 46;
+    -fx-max-height: 46;
+    -fx-alignment: center;
+    -fx-background-color: linear-gradient(to bottom, #ffe082, #ffb300);
+    -fx-background-radius: 23;
+    -fx-text-fill: #7f0000;
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.3), 6, 0.2, 0, 1);
+}
+
+.ai-title {
+    -fx-text-fill: white;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.ai-subtitle {
+    -fx-text-fill: rgba(255, 255, 255, 0.82);
+    -fx-font-size: 12.5px;
+}
+
+.ai-chip {
+    -fx-background-color: rgba(255, 255, 255, 0.16);
+    -fx-background-radius: 20;
+    -fx-border-color: rgba(255, 255, 255, 0.35);
+    -fx-border-radius: 20;
+    -fx-padding: 4 12 4 12;
+    -fx-text-fill: white;
+    -fx-font-size: 12px;
+}
+
+.ai-hero .ai-link-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-effect: null;
+    -fx-text-fill: rgba(255, 255, 255, 0.85);
+    -fx-underline: true;
+    -fx-cursor: hand;
+    -fx-padding: 2 4 2 4;
+}
+
+.ai-panel {
+    -fx-background-color: -pm-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: -pm-border;
+    -fx-border-radius: 14;
+    -fx-padding: 14 16 14 16;
+}
+
+.ai-panel .combo-box {
+    -fx-background-radius: 18;
+    -fx-border-radius: 18;
+    -fx-pref-height: 34;
+}
+
+.ai-panel .text-area {
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-font-size: 14px;
+}
+
+.ai-panel .text-area .content {
+    -fx-background-radius: 10;
+}
+
+.ai-ask {
+    -fx-background-color: linear-gradient(to right, #b71c1c, #e53935);
+    -fx-background-radius: 20;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-padding: 8 26 8 22;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(183, 28, 28, 0.35), 8, 0.1, 0, 2);
+}
+
+.ai-ask:hover {
+    -fx-background-color: linear-gradient(to right, #a31515, #d32f2f);
+}
+
+.ai-ask:disabled {
+    -fx-opacity: 0.45;
+}
+
+.ai-stop {
+    -fx-background-color: transparent;
+    -fx-border-color: #c62828;
+    -fx-border-radius: 20;
+    -fx-background-radius: 20;
+    -fx-text-fill: #c62828;
+    -fx-font-weight: bold;
+    -fx-padding: 7 18 7 18;
+    -fx-cursor: hand;
+}
+
+.ai-stop:disabled {
+    -fx-opacity: 0.35;
+}
+
+.ai-answer {
+    -fx-background-color: -pm-surface;
+    -fx-background-radius: 14;
+    -fx-border-color: transparent transparent transparent #c62828;
+    -fx-border-width: 0 0 0 4;
+    -fx-border-radius: 14;
+    -fx-padding: 12 14 14 14;
+    -fx-effect: dropshadow(gaussian, -pm-shadow, 10, 0, 0, 2);
+}
+
+.ai-pane-title {
+    -fx-text-fill: #c62828;
+    -fx-font-weight: bold;
+    -fx-font-size: 12.5px;
+}
+
+.ai-answer .text-area {
+    -fx-font-size: 14.5px;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+}
+
+.ai-answer .text-area .content {
+    -fx-background-color: transparent;
+    -fx-padding: 4 2 4 2;
+}
+
+.ai-copy {
+    -fx-background-color: -pm-surface-alt;
+    -fx-background-radius: 16;
+    -fx-border-color: -pm-border;
+    -fx-border-radius: 16;
+    -fx-padding: 3 12 3 12;
+    -fx-cursor: hand;
+}
+
+.ai-section {
+    -fx-text-fill: -pm-text-muted;
+    -fx-font-weight: bold;
+    -fx-font-size: 11.5px;
+}
+
+.ai-sources {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+
+.ai-sources > .viewport {
+    -fx-background-color: transparent;
+}
+
+.ai-sources .hyperlink {
+    -fx-background-color: -pm-surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -pm-border;
+    -fx-border-radius: 10;
+    -fx-padding: 6 12 6 12;
+    -fx-text-fill: -pm-text;
+    -fx-underline: false;
+}
+
+.ai-sources .hyperlink:hover {
+    -fx-border-color: #c62828;
+    -fx-text-fill: #c62828;
+}

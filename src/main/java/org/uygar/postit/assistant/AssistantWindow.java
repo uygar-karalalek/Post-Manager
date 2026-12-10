@@ -89,8 +89,17 @@ public final class AssistantWindow {
         this.ollama = ollama;
         this.assistant = new MarxistAssistant(ollama);
 
-        Label title = new Label("Assistente marxist.com");
-        title.getStyleClass().add("page-title");
+        // Header: red band with the gold star
+        Label badge = new Label("★");
+        badge.getStyleClass().add("ai-badge");
+        Label title = new Label("Assistente");
+        title.getStyleClass().add("ai-title");
+        Label subtitle = new Label("Articoli di marxist.com · i tuoi post · i tuoi testi");
+        subtitle.getStyleClass().add("ai-subtitle");
+        VBox titles = new VBox(1, title, subtitle);
+        titles.setAlignment(Pos.CENTER_LEFT);
+        Label local = new Label("Tutto in locale, sul tuo PC");
+        local.getStyleClass().add("ai-chip");
 
         taskChoice.getItems().setAll(MarxistAssistant.Task.values());
         taskChoice.setValue(MarxistAssistant.Task.ANSWER);
@@ -113,12 +122,16 @@ public final class AssistantWindow {
         taskChoice.valueProperty().addListener((obs, old, task) -> updateTask());
         updateTask();
 
-        ask.getStyleClass().add("accent");
+        ask.getStyleClass().add("ai-ask");
+        ask.setText("★  Chiedi");
+        stop.getStyleClass().add("ai-stop");
         ask.setDefaultButton(false);
         ask.setOnAction(e -> start());
         stop.setDisable(true);
         stop.setOnAction(e -> cancelled.set(true));
         Button folder = new Button("Cartella dell'indice");
+        folder.getStyleClass().add("ai-link-button");
+        folder.setFocusTraversable(false);
         folder.setOnAction(e -> {
             try {
                 Files.createDirectories(MarxistIndex.folder());
@@ -128,17 +141,29 @@ public final class AssistantWindow {
         });
         status.getStyleClass().add("muted");
         status.setWrapText(true);
-        HBox buttons = new HBox(10, ask, stop, folder, status);
+        HBox buttons = new HBox(10, ask, stop, status);
         buttons.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(status, Priority.ALWAYS);
 
-        VBox top = new VBox(8, title, choices, request, textLabel, text, buttons);
+        Region heroSpace = new Region();
+        HBox.setHgrow(heroSpace, Priority.ALWAYS);
+        VBox heroRight = new VBox(4, local, folder);
+        heroRight.setAlignment(Pos.CENTER_RIGHT);
+        HBox hero = new HBox(14, badge, titles, heroSpace, heroRight);
+        hero.setAlignment(Pos.CENTER_LEFT);
+        hero.getStyleClass().add("ai-hero");
+        VBox panel = new VBox(10, choices, request, textLabel, text, buttons);
+        panel.getStyleClass().add("ai-panel");
+        VBox top = new VBox(12, hero, panel);
 
         outputs.setFillHeight(true);
         VBox.setVgrow(outputs, Priority.ALWAYS);
         Label sourcesTitle = new Label("Articoli trovati");
-        sourcesTitle.getStyleClass().add("card-title");
+        sourcesTitle.getStyleClass().add("ai-section");
+        sourcesTitle.setText("ARTICOLI TROVATI");
+        sources.setSpacing(6);
         ScrollPane sourcesScroll = new ScrollPane(sources);
+        sourcesScroll.getStyleClass().add("ai-sources");
         sourcesScroll.setFitToWidth(true);
         sourcesScroll.setPrefHeight(130);
         VBox bottom = new VBox(6, sourcesTitle, sourcesScroll);
@@ -152,12 +177,12 @@ public final class AssistantWindow {
                 e.consume();
             }
         });
-        ThemeRegistry.apply(root);
+        ThemeRegistry.apply(root, "assistant");
 
         stage.setTitle("Assistente marxist.com");
         stage.getIcons().addAll(new Image("org/uygar/images/app_icon_64.png"), new Image("org/uygar/images/app_icon_32.png"));
         if (owner != null) stage.initOwner(owner);
-        stage.setScene(new Scene(root, 1150, 820));
+        stage.setScene(new Scene(root, 1150, 860));
         stage.setOnHidden(e -> cancelled.set(true));
 
         setPanes(List.of("Risposta"));
@@ -250,13 +275,14 @@ public final class AssistantWindow {
         List<TextArea> areas = new ArrayList<>();
         for (String title : titles) {
             Label header = new Label(title);
-            header.getStyleClass().add("card-title");
+            header.getStyleClass().add("ai-pane-title");
             header.setWrapText(true);
             TextArea area = new TextArea();
             area.setEditable(false);
             area.setWrapText(true);
             VBox.setVgrow(area, Priority.ALWAYS);
             Button copy = new Button("Copia");
+            copy.getStyleClass().add("ai-copy");
             copy.setOnAction(e -> {
                 var content = new javafx.scene.input.ClipboardContent();
                 content.putString(area.getText());
@@ -271,8 +297,7 @@ public final class AssistantWindow {
             HBox head = new HBox(8, header, copy);
             head.setAlignment(Pos.CENTER_LEFT);
             VBox pane = new VBox(6, head, area);
-            pane.getStyleClass().add("card");
-            pane.setPadding(new Insets(8));
+            pane.getStyleClass().add("ai-answer");
             HBox.setHgrow(pane, Priority.ALWAYS);
             pane.setPrefWidth(1);
             pane.setMaxWidth(Double.MAX_VALUE);

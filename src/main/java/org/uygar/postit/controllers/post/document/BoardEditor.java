@@ -232,6 +232,9 @@ public final class BoardEditor {
 
         MenuButton ai = new MenuButton("★ AI");
         ai.setFocusTraversable(false);
+        // red and gold like the assistant's window
+        ai.setStyle("-fx-background-color: linear-gradient(to right, #b71c1c, #e53935); -fx-background-radius: 16;"
+                + " -fx-text-fill: white; -fx-font-weight: bold; -fx-mark-color: white; -fx-padding: 2 6 2 8; -fx-cursor: hand;");
         ai.setTooltip(new Tooltip("Assistente marxist.com su questo documento"));
         MenuItem links = new MenuItem("Aggiungi link agli articoli di marxist.com...");
         links.setOnAction(e -> addLinks(ai));
