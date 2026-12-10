@@ -78,6 +78,10 @@ public final class PhoneAssistantApi {
             return;
         }
         MarxistAssistant.Task task = task(body);
+        if (task == null) {
+            send(exchange, 409, error(UNKNOWN_TASK));
+            return;
+        }
         List<MarxistIndex.Passage> found = assistant.search(task, string(body, "request"), string(body, "text"), 10, 2);
         JsonObject answer = new JsonObject();
         answer.add("passages", passages(found, true));
@@ -97,6 +101,10 @@ public final class PhoneAssistantApi {
 
     private void ask(HttpExchange exchange, JsonObject body) throws Exception {
         MarxistAssistant.Task task = task(body);
+        if (task == null) {
+            send(exchange, 409, error(UNKNOWN_TASK));
+            return;
+        }
         MarxistAssistant.Engine engine;
         try {
             engine = MarxistAssistant.Engine.valueOf(string(body, "engine"));
@@ -259,13 +267,18 @@ public final class PhoneAssistantApi {
         return array;
     }
 
+    /** The task asked for; null when this PC doesn't know it (a newer phone app): said, never guessed. */
     private static MarxistAssistant.Task task(JsonObject body) {
+        String name = string(body, "task");
+        if (name.isBlank()) return MarxistAssistant.Task.ANSWER;
         try {
-            return MarxistAssistant.Task.valueOf(string(body, "task"));
+            return MarxistAssistant.Task.valueOf(name);
         } catch (Exception e) {
-            return MarxistAssistant.Task.ANSWER;
+            return null;
         }
     }
+
+    private static final String UNKNOWN_TASK = "Post Manager sul PC non conosce ancora questo compito: aggiornalo e riavvialo";
 
     private static boolean flag(JsonObject body, String key) {
         return body.has(key) && !body.get(key).isJsonNull() && body.get(key).getAsBoolean();
