@@ -22,7 +22,8 @@ public final class MarxistAssistant {
         WRITE("Scrivi un articolo", "Titolo o argomento dell'articolo", 0.7),
         REWORK("Rielabora un testo", "Cosa fare col testo (es. \"rendilo più chiaro e aggiungi l'analisi di classe\")", 0.4),
         QUESTIONS("Fammi domande su un argomento", "L'argomento da approfondire", 0.6),
-        LINK("Aggiungi link a un mio testo", "Facoltativo: su cosa mettere i link (es. \"solo sulla storia\")", 0);
+        LINK("Aggiungi link a un mio testo", "Facoltativo: su cosa mettere i link (es. \"solo sulla storia\")", 0),
+        SUMMARY("Riassumi un post", "Facoltativo: su cosa concentrarsi (es. \"cosa devo ancora fare\")", 0.3);
 
         public final String label, hint;
         final double temperature;
@@ -73,6 +74,7 @@ public final class MarxistAssistant {
 
     /** The text the passages are searched with. */
     public static String searchText(Task task, String request, String text) {
+        if (task == Task.SUMMARY) return ((text == null ? "" : text) + " " + request).strip();
         if (task == Task.REWORK && text != null && !text.isBlank())
             return (request + "\n" + text.substring(0, Math.min(text.length(), 600))).strip();
         return request.strip();
@@ -115,8 +117,20 @@ public final class MarxistAssistant {
     public String run(Task task, Engine engine, String request, String text, List<MarxistIndex.Passage> passages,
                       Mine mine, String keepAlive, Consumer<String> onText, BooleanSupplier cancelled)
             throws IOException, InterruptedException {
+        if (task == Task.SUMMARY) {
+            // the post's documents themselves: text holds the name of the post
+            String content;
+            try {
+                content = MyDocumentsIndex.postContent(text, 12000);
+            } catch (Exception e) {
+                throw new IOException("Non riesco a leggere il post: " + e.getMessage(), e);
+            }
+            if (content.isBlank()) throw new IOException("Il post \"" + text + "\" non ha documenti");
+            text = content;
+            mine = null;
+        }
         List<MarxistIndex.Passage> used = engine.search ? passages : List.of();
-        String system = engine.trained && mine == null ? null : system(task, !used.isEmpty(), mine != null);
+        String system = engine.trained && mine == null && task != Task.SUMMARY ? null : system(task, !used.isEmpty(), mine != null);
         String user = user(task, engine, request, text, used, mine);
         // 4096 tokens hold the 5 passages and the answer; the same size for every request keeps the model
         // in memory between one request and the next (a different size makes Ollama load it again)
@@ -143,6 +157,10 @@ public final class MarxistAssistant {
                 return role + " Write a complete article in the style of marxist.com: a strong title, a clear argument, concrete facts, a conclusion that points to what is to be done.";
             case REWORK:
                 return role + " Rework the user's text following their instruction. Keep its meaning and language; strengthen the analysis where the passages help.";
+            case SUMMARY:
+                return role + " Summarize one post of the user's notes app (Post Manager) from all its documents: first what the post"
+                        + " is about in 2-3 sentences, then the key points of each document (one or two lines each), then what is still"
+                        + " to do and the deadlines. Only what is in the documents. Write in Italian unless the user writes in another language.";
             case QUESTIONS:
             default:
                 return role + " Ask the user 8 sharp questions on the topic for a study or discussion group, from basic to deep. After each, one short line saying where the answer can be found.";
@@ -182,6 +200,8 @@ public final class MarxistAssistant {
                 return prompt + "Instruction: " + req + "\n\nText to rework:\n" + (text == null ? "" : text.strip());
             case QUESTIONS:
                 return prompt + "Ask me 8 sharp questions to study this topic: " + req;
+            case SUMMARY:
+                return prompt + "Summarize this post" + (req.isEmpty() ? "" : ", focusing on: " + req) + ".\n\nIts documents:\n\n" + text;
             case ANSWER:
             default:
                 return prompt + req;

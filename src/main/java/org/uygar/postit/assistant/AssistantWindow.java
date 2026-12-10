@@ -43,6 +43,8 @@ public final class AssistantWindow {
     private final TextArea request = new TextArea(), text = new TextArea();
     private final Label textLabel = new Label("Testo da rielaborare");
     private final CheckBox mine = new CheckBox("Includi i miei documenti (tutti i post)");
+    private final ComboBox<String> postChoice = new ComboBox<>();
+    private final VBox postField;
     private final Button ask = new Button("Chiedi"), stop = new Button("Ferma");
     private final Label status = new Label();
     private final HBox outputs = new HBox(10);
@@ -72,7 +74,9 @@ public final class AssistantWindow {
         engineChoice.setValue(COMPARE);
         mine.setTooltip(new Tooltip("Il modello vede l'elenco di tutti i tuoi post e documenti e i passaggi più vicini alla domanda.\n"
                 + "Il database è solo letto, mai modificato. La prima volta indicizza tutto: qualche minuto."));
-        HBox choices = new HBox(10, field("Compito", taskChoice), field("Con", engineChoice), mine);
+        postChoice.setPromptText("Scegli il post");
+        postField = field("Post", postChoice);
+        HBox choices = new HBox(10, field("Compito", taskChoice), postField, field("Con", engineChoice), mine);
         choices.setAlignment(Pos.BOTTOM_LEFT);
 
         request.setWrapText(true);
@@ -150,8 +154,31 @@ public final class AssistantWindow {
         textLabel.setVisible(rework);
         textLabel.setManaged(rework);
         textLabel.setText(link ? "Il tuo testo (resta identico: si aggiungono solo i link)" : "Testo da rielaborare");
+        boolean summary = task == MarxistAssistant.Task.SUMMARY;
         engineChoice.setDisable(link);
-        mine.setDisable(link);
+        mine.setDisable(link || summary);
+        postField.setVisible(summary);
+        postField.setManaged(summary);
+        if (summary) loadPosts();
+    }
+
+    /** The names of the posts for "Riassumi un post" (the database is only read). */
+    private void loadPosts() {
+        Thread load = new Thread(() -> {
+            try {
+                List<String> names = MyDocumentsIndex.postNames();
+                ui(() -> {
+                    String chosen = postChoice.getValue();
+                    postChoice.getItems().setAll(names);
+                    if (chosen != null && names.contains(chosen)) postChoice.setValue(chosen);
+                    else if (!names.isEmpty()) postChoice.setValue(names.get(0));
+                });
+            } catch (Exception e) {
+                ui(() -> status.setText("Non riesco a leggere i post: " + e.getMessage()));
+            }
+        }, "assistant-posts");
+        load.setDaemon(true);
+        load.start();
     }
 
     /** What is missing, said once when the window opens (read in background: Ollama may be slow to answer). */
@@ -236,7 +263,8 @@ public final class AssistantWindow {
         if (running) return;
         String req = request.getText() == null ? "" : request.getText().strip();
         MarxistAssistant.Task task = taskChoice.getValue();
-        String body = text.getText();
+        // for a summary the "text" is the name of the post
+        String body = task == MarxistAssistant.Task.SUMMARY ? postChoice.getValue() : text.getText();
         if (task == MarxistAssistant.Task.LINK) {
             if (body == null || body.isBlank()) {
                 status.setText("Incolla il testo a cui mettere i link.");
@@ -251,7 +279,16 @@ public final class AssistantWindow {
             worker.start();
             return;
         }
-        if (req.isEmpty()) {
+        if (task == MarxistAssistant.Task.SUMMARY) {
+            if (postChoice.getValue() == null) {
+                status.setText("Scegli il post da riassumere.");
+                return;
+            }
+            if (SEARCH_ONLY.equals(engineChoice.getValue())) {
+                status.setText("Per un riassunto scegli un modello in \"Con\" (la sola ricerca non scrive).");
+                return;
+            }
+        } else if (req.isEmpty()) {
             status.setText("Scrivi prima " + task.hint.toLowerCase() + ".");
             return;
         }
@@ -264,7 +301,7 @@ public final class AssistantWindow {
             sources.getChildren().clear();
             running = true;
             ask.setDisable(true);
-            boolean withMine = mine.isSelected();
+            boolean withMine = mine.isSelected() && task != MarxistAssistant.Task.SUMMARY;
             Thread worker = new Thread(() -> searchOnly(task, req, body, area, withMine), "marxist-search");
             worker.setDaemon(true);
             worker.start();
@@ -284,7 +321,7 @@ public final class AssistantWindow {
         ask.setDisable(true);
         stop.setDisable(false);
 
-        boolean withMine = mine.isSelected();
+        boolean withMine = mine.isSelected() && task != MarxistAssistant.Task.SUMMARY;
         Thread worker = new Thread(() -> work(task, req, body, engines, areas, withMine), "marxist-assistant");
         worker.setDaemon(true);
         worker.start();

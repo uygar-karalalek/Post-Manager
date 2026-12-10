@@ -1415,6 +1415,41 @@
   }
   B.insertText = function (text) { if (editing) { document.execCommand('insertText', false, text); changed(); } };
   B.insertHtml = function (html) { if (editing) { document.execCommand('insertHTML', false, html); changed(); } };
+  // The text of the board: the assistant reads it to choose where to put links
+  B.plainText = function () { if (editing) stopEditing(); return els.innerText || ''; };
+  // Links from the assistant ([{phrase, url}]): each phrase becomes a link where it is written, inside one piece of
+  // text, as a whole word and not inside a link already. Nothing else changes: the text of the board is compared
+  // before and after, and if it differs everything goes back. One step of undo. Returns how many were placed.
+  B.addLinks = function (json) {
+    if (editing) stopEditing();
+    var list = JSON.parse(json), before = els.textContent, saved = snapshot(), placed = 0;
+    var word = /[A-Za-z0-9À-ɏͰ-ϿЀ-ӿ]/;
+    list.forEach(function (l) {
+      if (!l.phrase || !/^https?:\/\//.test(l.url || '')) return;
+      var walker = document.createTreeWalker(els, NodeFilter.SHOW_TEXT, null), node;
+      while ((node = walker.nextNode())) {
+        var parent = node.parentNode;
+        if (!parent || (parent.closest && parent.closest('a, svg, style, script'))) continue;
+        var t = node.nodeValue, i = t.indexOf(l.phrase);
+        while (i >= 0) {
+          var end = i + l.phrase.length;
+          if ((i === 0 || !word.test(t.charAt(i - 1))) && (end === t.length || !word.test(t.charAt(end)))) break;
+          i = t.indexOf(l.phrase, i + 1);
+        }
+        if (i < 0) continue;
+        var range = document.createRange();
+        range.setStart(node, i); range.setEnd(node, i + l.phrase.length);
+        var a = document.createElement('a');
+        a.setAttribute('href', l.url);
+        range.surroundContents(a);
+        placed++;
+        return;
+      }
+    });
+    if (els.textContent !== before) { restore(saved); return -1; }
+    if (placed) commit();
+    return placed;
+  };
 
   function linkFromMenu(el) {
     showToast('Clicca sull\'elemento da collegare');

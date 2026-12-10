@@ -105,8 +105,8 @@ public final class PhoneAssistantApi {
             return;
         }
         String request = string(body, "request"), text = string(body, "text");
-        if (request.isBlank()) {
-            send(exchange, 400, error("Scrivi la domanda"));
+        if (task == MarxistAssistant.Task.SUMMARY ? text.isBlank() : request.isBlank()) {
+            send(exchange, 400, error(task == MarxistAssistant.Task.SUMMARY ? "Scegli il post da riassumere" : "Scrivi la domanda"));
             return;
         }
         if (engine.search && !MarxistIndex.isInstalled()) {

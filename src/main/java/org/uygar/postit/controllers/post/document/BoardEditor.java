@@ -230,12 +230,89 @@ public final class BoardEditor {
         more.getItems().addAll(imageItem, importItem, export, new SeparatorMenuItem(), classic, new SeparatorMenuItem(), keys);
         more.setOnShowing(e -> classic.setDisable(!wasPage && lastSavedBody != null && DocumentHtml.isBoard(lastSavedBody)));
 
+        MenuButton ai = new MenuButton("★ AI");
+        ai.setFocusTraversable(false);
+        ai.setTooltip(new Tooltip("Assistente marxist.com su questo documento"));
+        MenuItem links = new MenuItem("Aggiungi link agli articoli di marxist.com...");
+        links.setOnAction(e -> addLinks(ai));
+        ai.getItems().add(links);
+
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox toolbar = new HBox(10, swatch, name, spacer, history, viewBox, sync, save, more);
+        HBox toolbar = new HBox(10, swatch, name, spacer, history, viewBox, ai, sync, save, more);
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.getStyleClass().add("document-toolbar");
         return toolbar;
+    }
+
+    /**
+     * ★ AI › Aggiungi link: the assistant reads the text of the board and proposes links to marxist.com articles on
+     * exact phrases of it; the board wraps those phrases in links and changes nothing else (it checks), as one step
+     * of undo. Nothing is saved until the user saves.
+     */
+    private void addLinks(MenuButton ai) {
+        if (!ready) return;
+        var service = org.uygar.postit.Main.current().map(org.uygar.postit.Main::getIntegrationService);
+        if (service.isEmpty()) return;
+        Object read = call("plainText");
+        String text = read == null ? "" : read.toString();
+        if (text.isBlank()) {
+            Dialogs.info(stage, "Niente da collegare", "La lavagna non ha ancora testo.");
+            return;
+        }
+        TextInputDialog ask = new TextInputDialog();
+        ask.initOwner(stage);
+        ask.setTitle("Aggiungi link");
+        ask.setHeaderText("Link agli articoli di marxist.com sulle frasi del tuo testo");
+        ask.setContentText("Su cosa? (facoltativo)");
+        Dialogs.style(ask.getDialogPane());
+        java.util.Optional<String> wish = ask.showAndWait();
+        if (wish.isEmpty()) return;
+        String label = ai.getText();
+        ai.setDisable(true);
+        ai.setText("★ AI…");
+        Thread worker = new Thread(() -> {
+            try {
+                var result = new org.uygar.postit.assistant.LinkAdder(service.get().getOllama()).add(text, wish.get(),
+                        message -> Platform.runLater(() -> ai.setTooltip(new Tooltip(message))));
+                com.google.gson.JsonArray json = new com.google.gson.JsonArray();
+                for (var link : result.links) {
+                    com.google.gson.JsonObject item = new com.google.gson.JsonObject();
+                    item.addProperty("phrase", link.phrase);
+                    item.addProperty("url", link.url);
+                    json.add(item);
+                }
+                Platform.runLater(() -> {
+                    ai.setDisable(false);
+                    ai.setText(label);
+                    ai.setTooltip(new Tooltip("Assistente marxist.com su questo documento"));
+                    if (!stage.isShowing()) return;
+                    Object answer = result.links.isEmpty() ? 0 : call("addLinks", json.toString());
+                    int placed = answer instanceof Number ? ((Number) answer).intValue() : 0;
+                    if (placed < 0) {
+                        Dialogs.info(stage, "Nessun link aggiunto", "Mettere i link avrebbe cambiato il testo: la lavagna è rimasta com'era.");
+                        return;
+                    }
+                    if (placed == 0) {
+                        Dialogs.info(stage, "Nessun link aggiunto", "Non ho trovato frasi su cui mettere un link con sicurezza. Il testo è com'era.");
+                        return;
+                    }
+                    StringBuilder list = new StringBuilder();
+                    for (var link : result.links) list.append("• \"").append(link.phrase).append("\" → ").append(link.title).append('\n');
+                    Dialogs.info(stage, placed + (placed == 1 ? " link aggiunto" : " link aggiunti"),
+                            list + "\nIl testo è identico a prima (controllato): solo i link in più. "
+                                    + "Ctrl+Z li toglie tutti insieme. Salva per tenerli.");
+                });
+            } catch (Exception e) {
+                Platform.runLater(() -> {
+                    ai.setDisable(false);
+                    ai.setText(label);
+                    if (stage.isShowing()) Dialogs.error(stage, "Link non aggiunti", String.valueOf(e.getMessage()));
+                });
+            }
+        }, "assistente-link");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private Button toolbarButton(String text, String tooltip, Runnable action) {

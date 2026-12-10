@@ -137,6 +137,33 @@ public final class MyDocumentsIndex {
         return passages == null ? 0 : passages.size();
     }
 
+    /** The names of the posts, in order (read only). */
+    public static List<String> postNames() throws Exception {
+        Set<String> names = new LinkedHashSet<>();
+        for (Doc d : readDatabase()) names.add(d.post);
+        return new ArrayList<>(names);
+    }
+
+    /**
+     * Every document of a post as text, for a summary: title, deadline, then the text. When it is all longer than
+     * {@code budget} characters each document gets an equal share (its beginning), and the cut is said.
+     */
+    public static String postContent(String post, int budget) throws Exception {
+        List<Doc> docs = new ArrayList<>();
+        for (Doc d : readDatabase()) if (d.post.equals(post)) docs.add(d);
+        if (docs.isEmpty()) return "";
+        int share = Math.max(300, budget / docs.size());
+        StringBuilder out = new StringBuilder();
+        for (Doc d : docs) {
+            out.append("### ").append(d.title == null || d.title.isBlank() ? "senza titolo" : d.title.strip());
+            if (d.done) out.append(" [fatto]");
+            else if (d.endDate != null && !d.endDate.startsWith("2999")) out.append(" [scade ").append(d.endDate.replace('T', ' ')).append(']');
+            String text = plain(d.html).strip();
+            out.append('\n').append(text.length() > share ? text.substring(0, share) + " […tagliato]" : text).append("\n\n");
+        }
+        return out.toString();
+    }
+
     // ------------------------------------------------------------------ reading the database (read only)
 
     private static List<Doc> readDatabase() throws Exception {
