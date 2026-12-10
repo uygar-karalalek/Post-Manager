@@ -345,7 +345,8 @@ public final class AssistantWindow {
             return;
         }
         List<MarxistAssistant.Engine> engines = new ArrayList<>();
-        if (COMPARE.equals(engineChoice.getValue())) engines.addAll(List.of(MarxistAssistant.Engine.values()));
+        if (COMPARE.equals(engineChoice.getValue()))
+            engines.addAll(List.of(MarxistAssistant.Engine.RAG, MarxistAssistant.Engine.TRAINED, MarxistAssistant.Engine.TRAINED_RAG));
         else for (MarxistAssistant.Engine engine : MarxistAssistant.Engine.values())
             if (engine.label.equals(engineChoice.getValue())) engines.add(engine);
 

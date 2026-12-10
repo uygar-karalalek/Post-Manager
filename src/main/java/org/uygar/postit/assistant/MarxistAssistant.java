@@ -43,6 +43,7 @@ public final class MarxistAssistant {
 
     public enum Engine {
         RAG("Ricerca negli articoli + modello normale", true, false),
+        PLAIN("Modello normale (senza ricerca)", false, false),
         TRAINED("Modello addestrato", false, true),
         TRAINED_RAG("Modello addestrato + ricerca negli articoli", true, true);
 
