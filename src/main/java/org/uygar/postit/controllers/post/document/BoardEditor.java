@@ -235,7 +235,11 @@ public final class BoardEditor {
         ai.setTooltip(new Tooltip("Assistente marxist.com su questo documento"));
         MenuItem links = new MenuItem("Aggiungi link agli articoli di marxist.com...");
         links.setOnAction(e -> addLinks(ai));
-        ai.getItems().add(links);
+        MenuItem check = new MenuItem("Controlla errori, fatti e fonti...");
+        check.setOnAction(e -> askAbout(org.uygar.postit.assistant.MarxistAssistant.Task.CHECK));
+        MenuItem rework = new MenuItem("Chiedi all'assistente su questo testo...");
+        rework.setOnAction(e -> askAbout(org.uygar.postit.assistant.MarxistAssistant.Task.REWORK));
+        ai.getItems().addAll(check, links, new SeparatorMenuItem(), rework);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -243,6 +247,27 @@ public final class BoardEditor {
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.getStyleClass().add("document-toolbar");
         return toolbar;
+    }
+
+    /**
+     * ★ AI › Controlla / Chiedi: the assistant window opens on the text of this document. Controlla starts at once
+     * (errors, doubtful facts, which articles support it); Chiedi waits for what to do with the text. The document is
+     * only read.
+     */
+    private void askAbout(org.uygar.postit.assistant.MarxistAssistant.Task task) {
+        if (!ready) return;
+        var service = org.uygar.postit.Main.current().map(org.uygar.postit.Main::getIntegrationService);
+        if (service.isEmpty()) return;
+        Object read = call("plainText");
+        String text = read == null ? "" : read.toString().strip();
+        if (text.isBlank()) {
+            Dialogs.info(stage, "Niente da controllare", "Il documento non ha ancora testo.");
+            return;
+        }
+        if (task == org.uygar.postit.assistant.MarxistAssistant.Task.CHECK)
+            org.uygar.postit.assistant.AssistantWindow.showFor(stage, service.get().getOllama(), task, text);
+        else
+            org.uygar.postit.assistant.AssistantWindow.showWith(stage, service.get().getOllama(), task, text);
     }
 
     /**

@@ -23,7 +23,8 @@ public final class MarxistAssistant {
         REWORK("Rielabora un testo", "Cosa fare col testo (es. \"rendilo più chiaro e aggiungi l'analisi di classe\")", 0.4),
         QUESTIONS("Fammi domande su un argomento", "L'argomento da approfondire", 0.6),
         LINK("Aggiungi link a un mio testo", "Facoltativo: su cosa mettere i link (es. \"solo sulla storia\")", 0),
-        SUMMARY("Riassumi un post", "Facoltativo: su cosa concentrarsi (es. \"cosa devo ancora fare\")", 0.3);
+        SUMMARY("Riassumi un post", "Facoltativo: su cosa concentrarsi (es. \"cosa devo ancora fare\")", 0.3),
+        CHECK("Controlla un mio testo (errori e fonti)", "Facoltativo: cosa controllare (es. \"soprattutto le date\")", 0.2);
 
         public final String label, hint;
         final double temperature;
@@ -75,6 +76,8 @@ public final class MarxistAssistant {
     /** The text the passages are searched with. */
     public static String searchText(Task task, String request, String text) {
         if (task == Task.SUMMARY) return ((text == null ? "" : text) + " " + request).strip();
+        if (task == Task.CHECK && text != null)
+            return (request + "\n" + text.substring(0, Math.min(text.length(), 1500))).strip();
         if (task == Task.REWORK && text != null && !text.isBlank())
             return (request + "\n" + text.substring(0, Math.min(text.length(), 600))).strip();
         return request.strip();
@@ -130,7 +133,7 @@ public final class MarxistAssistant {
             mine = null;
         }
         List<MarxistIndex.Passage> used = engine.search ? passages : List.of();
-        String system = engine.trained && mine == null && task != Task.SUMMARY ? null : system(task, !used.isEmpty(), mine != null);
+        String system = engine.trained && mine == null && task != Task.SUMMARY && task != Task.CHECK ? null : system(task, !used.isEmpty(), mine != null);
         String user = user(task, engine, request, text, used, mine);
         // 4096 tokens hold the 5 passages and the answer; the same size for every request keeps the model
         // in memory between one request and the next (a different size makes Ollama load it again)
@@ -161,6 +164,13 @@ public final class MarxistAssistant {
                 return role + " Summarize one post of the user's notes app (Post Manager) from all its documents: first what the post"
                         + " is about in 2-3 sentences, then the key points of each document (one or two lines each), then what is still"
                         + " to do and the deadlines. Only what is in the documents. Write in Italian unless the user writes in another language.";
+            case CHECK:
+                return role + " Check the user's text; do not rewrite it. Answer in the language of the text, in three short sections:"
+                        + " 1) Errori: spelling, grammar and wording mistakes, each as \"exact wrong words\" → correction (skip this if there are none)."
+                        + " 2) Fatti da verificare: dates, names, numbers or events that are wrong or doubtful, saying why and citing the passage [n]"
+                        + " that shows it; when the passages don't settle it, say it must be checked rather than guessing."
+                        + " 3) Fonti: for the main claims of the text, which passage [n] supports it, so the user can add it as a source."
+                        + " Quote the user's words exactly. Be brief.";
             case QUESTIONS:
             default:
                 return role + " Ask the user 8 sharp questions on the topic for a study or discussion group, from basic to deep. After each, one short line saying where the answer can be found.";
@@ -200,6 +210,11 @@ public final class MarxistAssistant {
                 return prompt + "Instruction: " + req + "\n\nText to rework:\n" + (text == null ? "" : text.strip());
             case QUESTIONS:
                 return prompt + "Ask me 8 sharp questions to study this topic: " + req;
+            case CHECK: {
+                String body = text == null ? "" : text.strip();
+                if (body.length() > 12000) body = body.substring(0, 12000) + " […tagliato]";
+                return prompt + "Check this text of mine" + (req.isEmpty() ? "" : " (" + req + ")") + ":\n\n" + body;
+            }
             case SUMMARY:
                 return prompt + "Summarize this post" + (req.isEmpty() ? "" : ", focusing on: " + req) + ".\n\nIts documents:\n\n" + text;
             case ANSWER:

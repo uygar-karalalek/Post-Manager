@@ -59,6 +59,32 @@ public final class AssistantWindow {
         open.request.requestFocus();
     }
 
+    /**
+     * Opens the window on a text from a document (the editor's ★ AI) with the task chosen and starts at once with the
+     * articles + the standard model: the document itself is never changed from here.
+     */
+    public static void showFor(Window owner, OllamaClient ollama, MarxistAssistant.Task task, String documentText) {
+        show(owner, ollama);
+        if (open.running) {
+            open.status.setText("Sta già lavorando: premi Ferma per chiedere altro.");
+            return;
+        }
+        open.taskChoice.setValue(task);
+        open.text.setText(documentText);
+        open.request.clear();
+        open.engineChoice.setValue(MarxistAssistant.Engine.RAG.label);
+        open.start();
+    }
+
+    /** Opens the window with the task and the text filled in, waiting for the request. */
+    public static void showWith(Window owner, OllamaClient ollama, MarxistAssistant.Task task, String documentText) {
+        show(owner, ollama);
+        if (open.running) return;
+        open.taskChoice.setValue(task);
+        open.text.setText(documentText);
+        open.request.requestFocus();
+    }
+
     private AssistantWindow(Window owner, OllamaClient ollama) {
         this.ollama = ollama;
         this.assistant = new MarxistAssistant(ollama);
@@ -148,12 +174,14 @@ public final class AssistantWindow {
         MarxistAssistant.Task task = taskChoice.getValue();
         request.setPromptText(task.hint + "  (Ctrl+Invio per chiedere)");
         boolean link = task == MarxistAssistant.Task.LINK;
-        boolean rework = task == MarxistAssistant.Task.REWORK || link;
+        boolean check = task == MarxistAssistant.Task.CHECK;
+        boolean rework = task == MarxistAssistant.Task.REWORK || link || check;
         text.setVisible(rework);
         text.setManaged(rework);
         textLabel.setVisible(rework);
         textLabel.setManaged(rework);
-        textLabel.setText(link ? "Il tuo testo (resta identico: si aggiungono solo i link)" : "Testo da rielaborare");
+        textLabel.setText(link ? "Il tuo testo (resta identico: si aggiungono solo i link)"
+                : check ? "Il testo da controllare" : "Testo da rielaborare");
         boolean summary = task == MarxistAssistant.Task.SUMMARY;
         engineChoice.setDisable(link);
         mine.setDisable(link || summary);
@@ -286,6 +314,15 @@ public final class AssistantWindow {
             }
             if (SEARCH_ONLY.equals(engineChoice.getValue())) {
                 status.setText("Per un riassunto scegli un modello in \"Con\" (la sola ricerca non scrive).");
+                return;
+            }
+        } else if (task == MarxistAssistant.Task.CHECK) {
+            if (body == null || body.isBlank()) {
+                status.setText("Incolla il testo da controllare.");
+                return;
+            }
+            if (SEARCH_ONLY.equals(engineChoice.getValue())) {
+                status.setText("Per controllare un testo scegli un modello in \"Con\" (la sola ricerca non scrive).");
                 return;
             }
         } else if (req.isEmpty()) {
@@ -526,7 +563,7 @@ public final class AssistantWindow {
             Files.createDirectories(dir);
             String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss"));
             StringBuilder md = new StringBuilder("# ").append(task.label).append(": ").append(req).append("\n\n");
-            if (task == MarxistAssistant.Task.REWORK) md.append("## Testo\n\n").append(body.strip()).append("\n\n");
+            if (task == MarxistAssistant.Task.REWORK || task == MarxistAssistant.Task.CHECK) md.append("## Testo\n\n").append(body.strip()).append("\n\n");
             for (int i = 0; i < engines.size(); i++)
                 md.append("## ").append(engines.get(i).label).append(" (").append(times[i] == null ? "-" : times[i]).append(")\n\n")
                         .append(answers[i] == null ? "" : answers[i].strip()).append("\n\n");
