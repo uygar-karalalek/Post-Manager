@@ -182,7 +182,7 @@ public final class AssistantWindow {
         textLabel.setManaged(rework);
         textLabel.setText(link ? "Il tuo testo (resta identico: si aggiungono solo i link)"
                 : check ? "Il testo da controllare" : "Testo da rielaborare");
-        boolean summary = task == MarxistAssistant.Task.SUMMARY;
+        boolean summary = task.onPost();
         engineChoice.setDisable(link);
         mine.setDisable(link || summary);
         postField.setVisible(summary);
@@ -292,7 +292,7 @@ public final class AssistantWindow {
         String req = request.getText() == null ? "" : request.getText().strip();
         MarxistAssistant.Task task = taskChoice.getValue();
         // for a summary the "text" is the name of the post
-        String body = task == MarxistAssistant.Task.SUMMARY ? postChoice.getValue() : text.getText();
+        String body = task.onPost() ? postChoice.getValue() : text.getText();
         if (task == MarxistAssistant.Task.LINK) {
             if (body == null || body.isBlank()) {
                 status.setText("Incolla il testo a cui mettere i link.");
@@ -307,13 +307,17 @@ public final class AssistantWindow {
             worker.start();
             return;
         }
-        if (task == MarxistAssistant.Task.SUMMARY) {
+        if (task.onPost()) {
             if (postChoice.getValue() == null) {
-                status.setText("Scegli il post da riassumere.");
+                status.setText("Scegli il post.");
+                return;
+            }
+            if (task == MarxistAssistant.Task.POST_ASK && req.isEmpty()) {
+                status.setText("Scrivi la tua domanda sul post.");
                 return;
             }
             if (SEARCH_ONLY.equals(engineChoice.getValue())) {
-                status.setText("Per un riassunto scegli un modello in \"Con\" (la sola ricerca non scrive).");
+                status.setText("Scegli un modello in \"Con\": la sola ricerca non legge il post.");
                 return;
             }
         } else if (task == MarxistAssistant.Task.CHECK) {
@@ -338,7 +342,7 @@ public final class AssistantWindow {
             sources.getChildren().clear();
             running = true;
             ask.setDisable(true);
-            boolean withMine = mine.isSelected() && task != MarxistAssistant.Task.SUMMARY;
+            boolean withMine = mine.isSelected() && !task.onPost();
             Thread worker = new Thread(() -> searchOnly(task, req, body, area, withMine), "marxist-search");
             worker.setDaemon(true);
             worker.start();
@@ -359,7 +363,7 @@ public final class AssistantWindow {
         ask.setDisable(true);
         stop.setDisable(false);
 
-        boolean withMine = mine.isSelected() && task != MarxistAssistant.Task.SUMMARY;
+        boolean withMine = mine.isSelected() && !task.onPost();
         Thread worker = new Thread(() -> work(task, req, body, engines, areas, withMine), "marxist-assistant");
         worker.setDaemon(true);
         worker.start();

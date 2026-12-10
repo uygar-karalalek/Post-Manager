@@ -113,9 +113,13 @@ public final class PhoneAssistantApi {
             return;
         }
         String request = string(body, "request"), text = string(body, "text");
-        boolean onText = task == MarxistAssistant.Task.SUMMARY || task == MarxistAssistant.Task.CHECK;
+        boolean onText = task.onPost() || task == MarxistAssistant.Task.CHECK;
+        if (task == MarxistAssistant.Task.POST_ASK && request.isBlank()) {
+            send(exchange, 400, error("Scrivi la tua domanda sul post"));
+            return;
+        }
         if (onText ? text.isBlank() : request.isBlank()) {
-            send(exchange, 400, error(task == MarxistAssistant.Task.SUMMARY ? "Scegli il post da riassumere"
+            send(exchange, 400, error(task.onPost() ? "Scegli il post"
                     : task == MarxistAssistant.Task.CHECK ? "Niente testo da controllare" : "Scrivi la domanda"));
             return;
         }

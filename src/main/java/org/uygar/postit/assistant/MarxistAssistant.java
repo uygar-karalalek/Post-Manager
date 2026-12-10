@@ -24,9 +24,15 @@ public final class MarxistAssistant {
         QUESTIONS("Fammi domande su un argomento", "L'argomento da approfondire", 0.6),
         LINK("Aggiungi link a un mio testo", "Facoltativo: su cosa mettere i link (es. \"solo sulla storia\")", 0),
         SUMMARY("Riassumi un post", "Facoltativo: su cosa concentrarsi (es. \"cosa devo ancora fare\")", 0.3),
+        POST_ASK("Domande su un post", "La tua domanda sul post (es. \"cosa abbiamo deciso sul circolo?\")", 0.3),
         CHECK("Controlla un mio testo (errori e fonti)", "Facoltativo: cosa controllare (es. \"soprattutto le date\")", 0.2);
 
         public final String label, hint;
+
+        /** Works on all the documents of a chosen post (the text is the name of the post). */
+        public boolean onPost() {
+            return this == SUMMARY || this == POST_ASK;
+        }
         final double temperature;
 
         Task(String label, String hint, double temperature) {
@@ -77,6 +83,7 @@ public final class MarxistAssistant {
     /** The text the passages are searched with. */
     public static String searchText(Task task, String request, String text) {
         if (task == Task.SUMMARY) return ((text == null ? "" : text) + " " + request).strip();
+        if (task == Task.POST_ASK) return request.strip();
         if (task == Task.CHECK && text != null)
             return (request + "\n" + text.substring(0, Math.min(text.length(), 1500))).strip();
         if (task == Task.REWORK && text != null && !text.isBlank())
@@ -121,7 +128,7 @@ public final class MarxistAssistant {
     public String run(Task task, Engine engine, String request, String text, List<MarxistIndex.Passage> passages,
                       Mine mine, String keepAlive, Consumer<String> onText, BooleanSupplier cancelled)
             throws IOException, InterruptedException {
-        if (task == Task.SUMMARY) {
+        if (task.onPost()) {
             // the post's documents themselves: text holds the name of the post
             String content;
             try {
@@ -134,7 +141,7 @@ public final class MarxistAssistant {
             mine = null;
         }
         List<MarxistIndex.Passage> used = engine.search ? passages : List.of();
-        String system = engine.trained && mine == null && task != Task.SUMMARY && task != Task.CHECK ? null : system(task, !used.isEmpty(), mine != null);
+        String system = engine.trained && mine == null && !task.onPost() && task != Task.CHECK ? null : system(task, !used.isEmpty(), mine != null);
         String user = user(task, engine, request, text, used, mine);
         // 4096 tokens hold the 5 passages and the answer; the same size for every request keeps the model
         // in memory between one request and the next (a different size makes Ollama load it again)
@@ -161,6 +168,11 @@ public final class MarxistAssistant {
                 return role + " Write a complete article in the style of marxist.com: a strong title, a clear argument, concrete facts, a conclusion that points to what is to be done.";
             case REWORK:
                 return role + " Rework the user's text following their instruction. Keep its meaning and language; strengthen the analysis where the passages help.";
+            case POST_ASK:
+                return role + " Answer the user's question about one post of their notes app (Post Manager), using all its documents"
+                        + " given in the message: say which document (by its title) each point comes from. If the documents don't"
+                        + " answer it, say so clearly" + (withPassages ? "; the marxist.com passages are only for background." : ".")
+                        + " Write in the language of the question.";
             case SUMMARY:
                 return role + " Summarize one post of the user's notes app (Post Manager) from all its documents: first what the post"
                         + " is about in 2-3 sentences, then the key points of each document (one or two lines each), then what is still"
@@ -216,6 +228,8 @@ public final class MarxistAssistant {
                 if (body.length() > 12000) body = body.substring(0, 12000) + " […tagliato]";
                 return prompt + "Check this text of mine" + (req.isEmpty() ? "" : " (" + req + ")") + ":\n\n" + body;
             }
+            case POST_ASK:
+                return prompt + "The documents of my post:\n\n" + text + "\n---\n\nMy question about this post: " + req;
             case SUMMARY:
                 return prompt + "Summarize this post" + (req.isEmpty() ? "" : ", focusing on: " + req) + ".\n\nIts documents:\n\n" + text;
             case ANSWER:
