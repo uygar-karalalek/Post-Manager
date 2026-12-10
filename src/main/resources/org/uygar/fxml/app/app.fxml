@@ -124,7 +124,7 @@
                   <Menu mnemonicParsing="true" text="_Servizi">
                      <items>
                         <MenuItem mnemonicParsing="false" onAction="#onBernStrikes" text="Monitora gli scioperi a Berna" />
-                        <MenuItem mnemonicParsing="false" onAction="#onMarxistAssistant" text="Assistente marxist.com...">
+                        <MenuItem fx:id="assistantMenuItem" mnemonicParsing="false" onAction="#onMarxistAssistant" text="Assistente...">
                            <accelerator><KeyCodeCombination alt="UP" code="J" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
                         </MenuItem>
                         <SeparatorMenuItem />
@@ -171,8 +171,8 @@
                   </HBox>
                   <HBox fx:id="assistantRow" alignment="CENTER_LEFT" onMouseClicked="#onMarxistAssistant" spacing="10.0" styleClass="post-row, agenda-row, assistant-row">
                      <children>
-                        <Label styleClass="post-avatar, assistant-avatar" text="★" />
-                        <Label maxWidth="Infinity" styleClass="post-row-name" text="Assistente marxist.com" HBox.hgrow="ALWAYS" />
+                        <HBox fx:id="assistantAvatar" alignment="CENTER" />
+                        <Label fx:id="assistantName" maxWidth="Infinity" styleClass="post-row-name" text="Assistente" HBox.hgrow="ALWAYS" />
                      </children>
                   </HBox>
                   <HBox alignment="CENTER_LEFT" spacing="6.0" styleClass="sidebar-heading">

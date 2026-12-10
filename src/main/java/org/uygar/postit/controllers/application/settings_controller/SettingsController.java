@@ -32,6 +32,8 @@ public class SettingsController extends BaseController {
     @FXML
     public ComboBox<ThemeRegistry.Theme> themeChoice;
     @FXML
+    public javafx.scene.layout.VBox assistantLookHolder;
+    @FXML
     public ComboBox<Reminder> defaultReminderChoice;
     @FXML
     public CheckBox remindersEnabled, remindersPersistent, runInBackground, autostart;
@@ -109,6 +111,7 @@ public class SettingsController extends BaseController {
         dataFolderLabel.setText("Dati salvati in: " + AppPaths.dataDir());
         initServices();
         updateLauncherRow();
+        assistantLookHolder.getChildren().setAll(org.uygar.postit.assistant.AssistantLook.settingsPane(getStage()));
     }
 
     private void save(String key, Object value) {

@@ -69,6 +69,7 @@ public final class PhoneAssistantApi {
         String memory = AssistantWindow.memoryNote();
         if (memory != null) info.addProperty("memory", memory);
         info.addProperty("busy", BUSY.availablePermits() == 0);
+        info.add("look", AssistantLook.get().json()); // name, symbol, colors, image: the phone looks the same
         send(exchange, 200, info);
     }
 

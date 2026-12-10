@@ -230,13 +230,20 @@ public final class BoardEditor {
         more.getItems().addAll(imageItem, importItem, export, new SeparatorMenuItem(), classic, new SeparatorMenuItem(), keys);
         more.setOnShowing(e -> classic.setDisable(!wasPage && lastSavedBody != null && DocumentHtml.isBoard(lastSavedBody)));
 
-        MenuButton ai = new MenuButton("★ AI");
+        MenuButton ai = new MenuButton();
         ai.setFocusTraversable(false);
-        // red and gold like the assistant's window
-        ai.setStyle("-fx-background-color: linear-gradient(to right, #b71c1c, #e53935); -fx-background-radius: 16;"
-                + " -fx-text-fill: white; -fx-font-weight: bold; -fx-mark-color: white; -fx-padding: 2 6 2 8; -fx-cursor: hand;");
-        ai.setTooltip(new Tooltip("Assistente marxist.com su questo documento"));
-        MenuItem links = new MenuItem("Aggiungi link agli articoli di marxist.com...");
+        // symbol and colors of the assistant (Settings), followed while the editor is open
+        javafx.beans.InvalidationListener aiLook = obs -> {
+            org.uygar.postit.assistant.AssistantLook look = org.uygar.postit.assistant.AssistantLook.get();
+            if (!ai.isDisabled()) ai.setText(look.symbol + " AI");
+            ai.setStyle("-fx-background-color: " + look.gradient() + "; -fx-background-radius: 16;"
+                    + " -fx-text-fill: white; -fx-font-weight: bold; -fx-mark-color: white; -fx-padding: 2 6 2 8; -fx-cursor: hand;");
+        };
+        aiLook.invalidated(null);
+        ai.getProperties().put("lookListener", aiLook);
+        org.uygar.postit.assistant.AssistantLook.property().addListener(new javafx.beans.WeakInvalidationListener(aiLook));
+        ai.setTooltip(new Tooltip(TOOLTIP_AI));
+        MenuItem links = new MenuItem("Aggiungi link agli articoli...");
         links.setOnAction(e -> addLinks(ai));
         MenuItem check = new MenuItem("Controlla errori, fatti e fonti...");
         check.setOnAction(e -> askAbout(org.uygar.postit.assistant.MarxistAssistant.Task.CHECK));
@@ -251,6 +258,8 @@ public final class BoardEditor {
         toolbar.getStyleClass().add("document-toolbar");
         return toolbar;
     }
+
+    private static final String TOOLTIP_AI = "L'assistente su questo documento (lo legge soltanto)";
 
     /**
      * ★ AI › Controlla / Chiedi: the assistant window opens on the text of this document. Controlla starts at once
@@ -291,14 +300,14 @@ public final class BoardEditor {
         TextInputDialog ask = new TextInputDialog();
         ask.initOwner(stage);
         ask.setTitle("Aggiungi link");
-        ask.setHeaderText("Link agli articoli di marxist.com sulle frasi del tuo testo");
+        ask.setHeaderText("Link agli articoli sulle frasi del tuo testo");
         ask.setContentText("Su cosa? (facoltativo)");
         Dialogs.style(ask.getDialogPane());
         java.util.Optional<String> wish = ask.showAndWait();
         if (wish.isEmpty()) return;
         String label = ai.getText();
         ai.setDisable(true);
-        ai.setText("★ AI…");
+        ai.setText(org.uygar.postit.assistant.AssistantLook.get().symbol + " AI…");
         Thread worker = new Thread(() -> {
             try {
                 var result = new org.uygar.postit.assistant.LinkAdder(service.get().getOllama()).add(text, wish.get(),
@@ -313,7 +322,7 @@ public final class BoardEditor {
                 Platform.runLater(() -> {
                     ai.setDisable(false);
                     ai.setText(label);
-                    ai.setTooltip(new Tooltip("Assistente marxist.com su questo documento"));
+                    ai.setTooltip(new Tooltip(TOOLTIP_AI));
                     if (!stage.isShowing()) return;
                     Object answer = result.links.isEmpty() ? 0 : call("addLinks", json.toString());
                     int placed = answer instanceof Number ? ((Number) answer).intValue() : 0;

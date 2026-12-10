@@ -84,7 +84,11 @@ public class AppController extends BaseController {
     public VBox emptyWorkspace;
 
     @FXML
-    public HBox agendaRow, assistantRow;
+    public HBox agendaRow, assistantRow, assistantAvatar;
+    @FXML
+    public Label assistantName;
+    @FXML
+    public MenuItem assistantMenuItem;
     @FXML
     public Label agendaExpired, agendaToday;
 
@@ -164,8 +168,17 @@ public class AppController extends BaseController {
         });
 
         application.addEventFilter(KeyEvent.KEY_PRESSED, this::onShortcut);
-        Tooltip.install(assistantRow, new Tooltip("Domande, articoli, testi da rielaborare e domande di studio "
-                + "sugli articoli di marxist.com (Ctrl+J)"));
+        Tooltip.install(assistantRow, new Tooltip("Domande, articoli, testi da rielaborare, riassunti e domande sui tuoi post (Ctrl+J).\n"
+                + "Nome, simbolo e colori si cambiano in Impostazioni."));
+        // the assistant's look (Settings): avatar and name in the sidebar, the menu entry
+        Runnable assistantLook = () -> {
+            org.uygar.postit.assistant.AssistantLook look = org.uygar.postit.assistant.AssistantLook.get();
+            assistantAvatar.getChildren().setAll(look.badge(28));
+            assistantName.setText(look.name);
+            assistantMenuItem.setText(look.name + "...");
+        };
+        assistantLook.run();
+        org.uygar.postit.assistant.AssistantLook.property().addListener((obs, old, look) -> assistantLook.run());
         searchField.setOnKeyPressed(event -> {
             switch (event.getCode()) {
                 case DOWN:
@@ -388,7 +401,7 @@ public class AppController extends BaseController {
                 new String[]{"Ctrl+1 … 9", "Apri uno dei primi nove post"},
                 new String[]{"Alt+↑  ·  Alt+↓", "Post precedente, successivo"},
                 new String[]{"Ctrl+0", "Agenda"},
-                new String[]{"Ctrl+J", "Assistente marxist.com"},
+                new String[]{"Ctrl+J", "Assistente"},
                 new String[]{"Cerca e vista"},
                 new String[]{"Ctrl+K", "Cerca un post"},
                 new String[]{"Ctrl+F", "Cerca nei post-it"},

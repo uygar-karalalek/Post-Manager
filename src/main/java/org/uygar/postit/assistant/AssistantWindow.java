@@ -90,11 +90,11 @@ public final class AssistantWindow {
         this.assistant = new MarxistAssistant(ollama);
 
         // Header: red band with the gold star
-        Label badge = new Label("★");
-        badge.getStyleClass().add("ai-badge");
-        Label title = new Label("Assistente");
+        HBox badge = new HBox();
+        badge.setAlignment(Pos.CENTER);
+        Label title = new Label();
         title.getStyleClass().add("ai-title");
-        Label subtitle = new Label("Articoli di marxist.com · i tuoi post · i tuoi testi");
+        Label subtitle = new Label("Articoli · i tuoi post · i tuoi testi");
         subtitle.getStyleClass().add("ai-subtitle");
         VBox titles = new VBox(1, title, subtitle);
         titles.setAlignment(Pos.CENTER_LEFT);
@@ -123,7 +123,7 @@ public final class AssistantWindow {
         updateTask();
 
         ask.getStyleClass().add("ai-ask");
-        ask.setText("★  Chiedi");
+
         stop.getStyleClass().add("ai-stop");
         ask.setDefaultButton(false);
         ask.setOnAction(e -> start());
@@ -141,6 +141,8 @@ public final class AssistantWindow {
         });
         status.getStyleClass().add("muted");
         status.setWrapText(true);
+        ask.setMinWidth(Region.USE_PREF_SIZE);
+        stop.setMinWidth(Region.USE_PREF_SIZE);
         HBox buttons = new HBox(10, ask, stop, status);
         buttons.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(status, Priority.ALWAYS);
@@ -179,7 +181,19 @@ public final class AssistantWindow {
         });
         ThemeRegistry.apply(root, "assistant");
 
-        stage.setTitle("Assistente marxist.com");
+        // name, symbol or image and colors from Settings, followed while the window is open
+        Runnable applyLook = () -> {
+            AssistantLook look = AssistantLook.get();
+            badge.getChildren().setAll(look.badge(46));
+            title.setText(look.name);
+            ask.setText(look.symbol + "  Chiedi");
+            root.setStyle(look.cssColors());
+            stage.setTitle(look.name);
+        };
+        applyLook.run();
+        javafx.beans.InvalidationListener lookChanged = obs -> applyLook.run();
+        root.getProperties().put("lookListener", lookChanged);
+        AssistantLook.property().addListener(new javafx.beans.WeakInvalidationListener(lookChanged));
         stage.getIcons().addAll(new Image("org/uygar/images/app_icon_64.png"), new Image("org/uygar/images/app_icon_32.png"));
         if (owner != null) stage.initOwner(owner);
         stage.setScene(new Scene(root, 1150, 860));
@@ -363,7 +377,7 @@ public final class AssistantWindow {
             return;
         }
         if (SEARCH_ONLY.equals(engineChoice.getValue())) {
-            TextArea area = setPanes(List.of("Passaggi più vicini, dagli articoli di marxist.com")).get(0);
+            TextArea area = setPanes(List.of("Passaggi più vicini, dagli articoli")).get(0);
             sources.getChildren().clear();
             running = true;
             ask.setDisable(true);

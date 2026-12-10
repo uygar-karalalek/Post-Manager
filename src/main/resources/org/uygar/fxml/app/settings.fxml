@@ -45,6 +45,7 @@
                         </HBox>
                      </children>
                   </VBox>
+                  <VBox fx:id="assistantLookHolder" />
                   <VBox spacing="10.0" styleClass="card">
                      <children>
                         <Label styleClass="card-title" text="Promemoria" />
