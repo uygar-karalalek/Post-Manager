@@ -657,7 +657,35 @@ public final class SyncServer {
                 exchange.close();
             }
         });
+        // The marxist.com assistant for the phone: answers can take minutes, so each one runs on a thread of its
+        // own and the documents keep syncing meanwhile
+        http.createContext("/api/ai/", exchange -> {
+            String phone = phoneOf(exchange);
+            var service = org.uygar.postit.Main.current().map(org.uygar.postit.Main::getIntegrationService);
+            if (phone == null || service.isEmpty()) {
+                try {
+                    send(exchange, phone == null ? 401 : 503, error(phone == null ? "Telefono non collegato" : "Assistente non disponibile"));
+                } finally {
+                    exchange.close();
+                }
+                return;
+            }
+            lastContact = phone + " · " + LocalDateTime.now().withNano(0).toString().replace('T', ' ');
+            var api = new org.uygar.postit.assistant.PhoneAssistantApi(service.get().getOllama());
+            Thread thread = new Thread(() -> api.handle(exchange), "assistente-telefono");
+            thread.setDaemon(true);
+            thread.start();
+        });
         http.start();
+    }
+
+    /** The name of the paired phone (or PC) whose token the request carries, null if none. */
+    private String phoneOf(HttpExchange exchange) {
+        String auth = exchange.getRequestHeaders().getFirst("Authorization");
+        String token = auth != null && auth.startsWith("Bearer ") ? auth.substring(7).strip() : null;
+        synchronized (this) {
+            return token == null ? null : tokens.getProperty(token);
+        }
     }
 
     private static JsonObject error(String message) {
