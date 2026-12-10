@@ -42,6 +42,7 @@ public final class AssistantWindow {
     private final ComboBox<String> engineChoice = new ComboBox<>();
     private final TextArea request = new TextArea(), text = new TextArea();
     private final Label textLabel = new Label("Testo da rielaborare");
+    private final CheckBox mine = new CheckBox("Includi i miei documenti (tutti i post)");
     private final Button ask = new Button("Chiedi"), stop = new Button("Ferma");
     private final Label status = new Label();
     private final HBox outputs = new HBox(10);
@@ -69,7 +70,10 @@ public final class AssistantWindow {
         engineChoice.getItems().add(0, SEARCH_ONLY);
         engineChoice.getItems().add(COMPARE);
         engineChoice.setValue(COMPARE);
-        HBox choices = new HBox(10, field("Compito", taskChoice), field("Con", engineChoice));
+        mine.setTooltip(new Tooltip("Il modello vede l'elenco di tutti i tuoi post e documenti e i passaggi più vicini alla domanda.\n"
+                + "Il database è solo letto, mai modificato. La prima volta indicizza tutto: qualche minuto."));
+        HBox choices = new HBox(10, field("Compito", taskChoice), field("Con", engineChoice), mine);
+        choices.setAlignment(Pos.BOTTOM_LEFT);
 
         request.setWrapText(true);
         request.setPrefRowCount(3);
@@ -139,11 +143,15 @@ public final class AssistantWindow {
     private void updateTask() {
         MarxistAssistant.Task task = taskChoice.getValue();
         request.setPromptText(task.hint + "  (Ctrl+Invio per chiedere)");
-        boolean rework = task == MarxistAssistant.Task.REWORK;
+        boolean link = task == MarxistAssistant.Task.LINK;
+        boolean rework = task == MarxistAssistant.Task.REWORK || link;
         text.setVisible(rework);
         text.setManaged(rework);
         textLabel.setVisible(rework);
         textLabel.setManaged(rework);
+        textLabel.setText(link ? "Il tuo testo (resta identico: si aggiungono solo i link)" : "Testo da rielaborare");
+        engineChoice.setDisable(link);
+        mine.setDisable(link);
     }
 
     /** What is missing, said once when the window opens (read in background: Ollama may be slow to answer). */
@@ -197,6 +205,9 @@ public final class AssistantWindow {
             copy.setOnAction(e -> {
                 var content = new javafx.scene.input.ClipboardContent();
                 content.putString(area.getText());
+                // the text with links: pasted in a document, the links stay links
+                Object html = area.getProperties().get("html");
+                if (html != null) content.putHtml(html.toString());
                 javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
             });
             copy.setMinWidth(Region.USE_PREF_SIZE);
@@ -226,6 +237,20 @@ public final class AssistantWindow {
         String req = request.getText() == null ? "" : request.getText().strip();
         MarxistAssistant.Task task = taskChoice.getValue();
         String body = text.getText();
+        if (task == MarxistAssistant.Task.LINK) {
+            if (body == null || body.isBlank()) {
+                status.setText("Incolla il testo a cui mettere i link.");
+                return;
+            }
+            TextArea area = setPanes(List.of("Il tuo testo con i link (Copia: incollato in un documento, i link restano)")).get(0);
+            sources.getChildren().clear();
+            running = true;
+            ask.setDisable(true);
+            Thread worker = new Thread(() -> linkWork(req, body, area), "marxist-link");
+            worker.setDaemon(true);
+            worker.start();
+            return;
+        }
         if (req.isEmpty()) {
             status.setText("Scrivi prima " + task.hint.toLowerCase() + ".");
             return;
@@ -239,7 +264,8 @@ public final class AssistantWindow {
             sources.getChildren().clear();
             running = true;
             ask.setDisable(true);
-            Thread worker = new Thread(() -> searchOnly(task, req, body, area), "marxist-search");
+            boolean withMine = mine.isSelected();
+            Thread worker = new Thread(() -> searchOnly(task, req, body, area, withMine), "marxist-search");
             worker.setDaemon(true);
             worker.start();
             return;
@@ -258,14 +284,24 @@ public final class AssistantWindow {
         ask.setDisable(true);
         stop.setDisable(false);
 
-        Thread worker = new Thread(() -> work(task, req, body, engines, areas), "marxist-assistant");
+        boolean withMine = mine.isSelected();
+        Thread worker = new Thread(() -> work(task, req, body, engines, areas, withMine), "marxist-assistant");
         worker.setDaemon(true);
         worker.start();
     }
 
     /** Only the search: the passages themselves, at once, with no model to load. */
-    private void searchOnly(MarxistAssistant.Task task, String req, String body, TextArea area) {
+    private void searchOnly(MarxistAssistant.Task task, String req, String body, TextArea area, boolean withMine) {
         try {
+            String own = "";
+            if (withMine) {
+                MarxistAssistant.Mine found = mineFor(task, req, body);
+                StringBuilder text = new StringBuilder("I TUOI DOCUMENTI\n\n");
+                for (MyDocumentsIndex.Passage p : found.passages)
+                    text.append("• ").append(p.post).append(" › ").append(p.title).append("\n").append(p.text.strip()).append("\n\n");
+                own = text.append("――――――――\nARTICOLI DI MARXIST.COM\n\n").toString();
+            }
+            String ownText = own;
             if (!MarxistIndex.isInstalled()) {
                 ui(() -> status.setText("L'indice degli articoli non c'è: metti embeddings.npy, passaggi.jsonl e info.json in "
                         + MarxistIndex.folder() + "."));
@@ -296,7 +332,7 @@ public final class AssistantWindow {
             }
             ui(() -> {
                 showSources(articles, seconds);
-                area.setText(out.toString());
+                area.setText(ownText + out);
                 area.positionCaret(0);
                 area.setScrollTop(0);
             });
@@ -310,11 +346,50 @@ public final class AssistantWindow {
         }
     }
 
-    private void work(MarxistAssistant.Task task, String req, String body, List<MarxistAssistant.Engine> engines, List<TextArea> areas) {
+    /** The user's documents for the request, with the progress of the index in the status line. */
+    private MarxistAssistant.Mine mineFor(MarxistAssistant.Task task, String req, String body) throws Exception {
+        ui(() -> status.setText("Aggiorno l'indice dei tuoi documenti…"));
+        return assistant.mine(task, req, body, progress -> ui(() ->
+                status.setText("Indicizzo i tuoi documenti (solo quelli nuovi o cambiati): " + progress)));
+    }
+
+    /** Links on the user's text; the text itself never changes. */
+    private void linkWork(String wish, String body, TextArea area) {
+        try {
+            long t = System.nanoTime();
+            LinkAdder.Result result = new LinkAdder(ollama).add(body, wish, message -> ui(() -> status.setText(message)));
+            double seconds = (System.nanoTime() - t) / 1e9;
+            ui(() -> {
+                area.getProperties().put("html", result.html);
+                area.setText(result.markdown);
+                sources.getChildren().clear();
+                for (LinkAdder.Link link : result.links) {
+                    Hyperlink h = new Hyperlink("\"" + link.phrase + "\" → " + link.title);
+                    h.setOnAction(e -> DesktopIntegration.openUrl(link.url));
+                    sources.getChildren().add(h);
+                }
+                status.setText(result.links.isEmpty()
+                        ? "Nessun link sicuro trovato: il testo è rimasto com'era."
+                        : String.format("%d link aggiunti in %.0f s. Il testo è identico all'originale (controllato). "
+                        + "\"Copia\" e incolla in un documento: i link restano.", result.links.size(), seconds));
+            });
+        } catch (Exception e) {
+            ui(() -> status.setText("Errore: " + e.getMessage()));
+        } finally {
+            ui(() -> {
+                running = false;
+                ask.setDisable(false);
+            });
+        }
+    }
+
+    private void work(MarxistAssistant.Task task, String req, String body, List<MarxistAssistant.Engine> engines, List<TextArea> areas,
+                      boolean withMine) {
         List<MarxistIndex.Passage> passages = List.of();
         String[] answers = new String[engines.size()];
         String[] times = new String[engines.size()];
         try {
+            MarxistAssistant.Mine own = withMine ? mineFor(task, req, body) : null;
             boolean search = engines.stream().anyMatch(e -> e.search);
             if (search && !MarxistIndex.isInstalled()) {
                 ui(() -> status.setText("L'indice degli articoli non c'è: le colonne con la ricerca restano vuote. "
@@ -360,7 +435,7 @@ public final class AssistantWindow {
                     waiting.play();
                 });
                 try {
-                    answers[i] = assistant.run(task, engine, req, body, passages, keepAlive, piece -> ui(() -> {
+                    answers[i] = assistant.run(task, engine, req, body, passages, own, keepAlive, piece -> ui(() -> {
                         if (started.compareAndSet(false, true)) {
                             waiting.stop();
                             area.setPromptText("");

@@ -46,6 +46,7 @@ public final class PhoneAssistantApi {
             if (path.equals("/api/ai/info")) info(exchange);
             else if (path.equals("/api/ai/search") && exchange.getRequestMethod().equals("POST")) search(exchange, body(exchange));
             else if (path.equals("/api/ai/ask") && exchange.getRequestMethod().equals("POST")) ask(exchange, body(exchange));
+            else if (path.equals("/api/ai/links") && exchange.getRequestMethod().equals("POST")) links(exchange, body(exchange));
             else send(exchange, 404, error("?"));
         } catch (Exception e) {
             try {
@@ -80,6 +81,17 @@ public final class PhoneAssistantApi {
         List<MarxistIndex.Passage> found = assistant.search(task, string(body, "request"), string(body, "text"), 10, 2);
         JsonObject answer = new JsonObject();
         answer.add("passages", passages(found, true));
+        if (flag(body, "mine")) {
+            JsonArray own = new JsonArray();
+            for (MyDocumentsIndex.Passage p : assistant.mine(task, string(body, "request"), string(body, "text"), null).passages) {
+                JsonObject item = new JsonObject();
+                item.addProperty("post", p.post);
+                item.addProperty("title", p.title);
+                item.addProperty("text", p.text);
+                own.add(item);
+            }
+            answer.add("mine", own);
+        }
         send(exchange, 200, answer);
     }
 
@@ -109,6 +121,22 @@ public final class PhoneAssistantApi {
             exchange.getResponseHeaders().set("Content-Type", "application/x-ndjson; charset=utf-8");
             exchange.sendResponseHeaders(200, 0);
             Stream out = new Stream(exchange.getResponseBody());
+            MarxistAssistant.Mine mine = null;
+            if (flag(body, "mine")) {
+                JsonObject indexing = new JsonObject();
+                indexing.addProperty("progress", "Aggiorno l'indice dei tuoi documenti…");
+                out.line(indexing);
+                try {
+                    mine = assistant.mine(task, request, text, progress -> {
+                        JsonObject line = new JsonObject();
+                        line.addProperty("progress", "Indicizzo i tuoi documenti: " + progress);
+                        out.line(line);
+                    });
+                } catch (Exception e) {
+                    out.line(error("Non riesco a leggere i tuoi documenti: " + e.getMessage()));
+                    return;
+                }
+            }
             List<MarxistIndex.Passage> passages = List.of();
             if (engine.search) {
                 passages = assistant.search(task, request, text);
@@ -140,7 +168,7 @@ public final class PhoneAssistantApi {
             heartbeat.setDaemon(true);
             heartbeat.start();
             try {
-                assistant.run(task, engine, request, text, passages, "10m", piece -> {
+                assistant.run(task, engine, request, text, passages, mine, "10m", piece -> {
                     writing.set(true);
                     JsonObject chunk = new JsonObject();
                     chunk.addProperty("text", piece);
@@ -158,6 +186,38 @@ public final class PhoneAssistantApi {
             } finally {
                 heartbeat.interrupt();
             }
+        } finally {
+            BUSY.release();
+        }
+    }
+
+    /** Links on the phone's text: the text never changes (see {@link LinkAdder}). */
+    private void links(HttpExchange exchange, JsonObject body) throws Exception {
+        String text = string(body, "text");
+        if (text.isBlank()) {
+            send(exchange, 400, error("Incolla il testo a cui mettere i link"));
+            return;
+        }
+        if (!BUSY.tryAcquire()) {
+            send(exchange, 409, error("Il PC sta già rispondendo a un'altra domanda: riprova tra poco"));
+            return;
+        }
+        try {
+            LinkAdder.Result result = new LinkAdder(ollama).add(text, string(body, "request"), message -> {
+            });
+            JsonObject answer = new JsonObject();
+            answer.addProperty("markdown", result.markdown);
+            answer.addProperty("html", result.html);
+            JsonArray links = new JsonArray();
+            for (LinkAdder.Link link : result.links) {
+                JsonObject item = new JsonObject();
+                item.addProperty("phrase", link.phrase);
+                item.addProperty("title", link.title);
+                item.addProperty("url", link.url);
+                links.add(item);
+            }
+            answer.add("links", links);
+            send(exchange, 200, answer);
         } finally {
             BUSY.release();
         }
@@ -203,6 +263,10 @@ public final class PhoneAssistantApi {
         } catch (Exception e) {
             return MarxistAssistant.Task.ANSWER;
         }
+    }
+
+    private static boolean flag(JsonObject body, String key) {
+        return body.has(key) && !body.get(key).isJsonNull() && body.get(key).getAsBoolean();
     }
 
     private static String string(JsonObject body, String key) {

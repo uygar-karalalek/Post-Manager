@@ -21,7 +21,8 @@ public final class MarxistAssistant {
         ANSWER("Rispondi a una domanda", "La tua domanda", 0.3),
         WRITE("Scrivi un articolo", "Titolo o argomento dell'articolo", 0.7),
         REWORK("Rielabora un testo", "Cosa fare col testo (es. \"rendilo più chiaro e aggiungi l'analisi di classe\")", 0.4),
-        QUESTIONS("Fammi domande su un argomento", "L'argomento da approfondire", 0.6);
+        QUESTIONS("Fammi domande su un argomento", "L'argomento da approfondire", 0.6),
+        LINK("Aggiungi link a un mio testo", "Facoltativo: su cosa mettere i link (es. \"solo sulla storia\")", 0);
 
         public final String label, hint;
         final double temperature;
@@ -92,24 +93,47 @@ public final class MarxistAssistant {
         return index.get().search(query, articles, perArticle);
     }
 
-    /** Runs one engine; {@code passages} is ignored by the engines that don't search. */
+    /** The user's own documents for one request: the overview of every post and the closest passages. */
+    public static final class Mine {
+        public final String overview;
+        public final List<MyDocumentsIndex.Passage> passages;
+
+        public Mine(String overview, List<MyDocumentsIndex.Passage> passages) {
+            this.overview = overview;
+            this.passages = passages;
+        }
+    }
+
+    /** The overview and the closest passages of the user's documents, brought up to date first. */
+    public Mine mine(Task task, String request, String text, Consumer<String> progress) throws Exception {
+        MyDocumentsIndex index = MyDocumentsIndex.get(ollama);
+        index.update(progress);
+        return new Mine(index.overview(), index.search(searchText(task, request, text), 4));
+    }
+
+    /** Runs one engine; {@code passages} is ignored by the engines that don't search, {@code mine} may be null. */
     public String run(Task task, Engine engine, String request, String text, List<MarxistIndex.Passage> passages,
-                      String keepAlive, Consumer<String> onText, BooleanSupplier cancelled)
+                      Mine mine, String keepAlive, Consumer<String> onText, BooleanSupplier cancelled)
             throws IOException, InterruptedException {
         List<MarxistIndex.Passage> used = engine.search ? passages : List.of();
-        String system = engine.trained ? null : system(task, !used.isEmpty());
-        String user = user(task, engine, request, text, used);
+        String system = engine.trained && mine == null ? null : system(task, !used.isEmpty(), mine != null);
+        String user = user(task, engine, request, text, used, mine);
         // 4096 tokens hold the 5 passages and the answer; the same size for every request keeps the model
         // in memory between one request and the next (a different size makes Ollama load it again)
         int context = user.length() / 3 + 2048 > 4096 + 2048 ? 8192 : 4096;
         return ollama.chatStream(modelOf(engine), system, user, task.temperature, context, keepAlive, onText, cancelled);
     }
 
-    private static String system(Task task, boolean withPassages) {
+    private static String system(Task task, boolean withPassages, boolean withMine) {
         String sources = withPassages
                 ? " Base yourself on the numbered passages from marxist.com articles in the message and cite them like [1], [2]."
                 + " If the passages don't cover something, say so instead of inventing facts."
                 : "";
+        if (withMine)
+            sources += " The message also contains the user's own documents from their notes app (Post Manager): an overview of"
+                    + " every post with the titles of its documents, and the most relevant passages marked [D1], [D2]."
+                    + " Use them when the request is about the user's own work or notes, cite them like [D1], and never invent"
+                    + " what is not in them.";
         String role = "You are an assistant for Marxist political education, close to the In Defence of Marxism website (marxist.com)."
                 + sources + " Always write in the same language as the user's request.";
         switch (task) {
@@ -125,8 +149,18 @@ public final class MarxistAssistant {
         }
     }
 
-    static String user(Task task, Engine engine, String request, String text, List<MarxistIndex.Passage> passages) {
+    static String user(Task task, Engine engine, String request, String text, List<MarxistIndex.Passage> passages, Mine mine) {
         StringBuilder prompt = new StringBuilder();
+        if (mine != null) {
+            prompt.append("The user's own documents — overview of every post:\n").append(mine.overview.strip()).append("\n\n");
+            for (int i = 0; i < mine.passages.size(); i++) {
+                MyDocumentsIndex.Passage p = mine.passages.get(i);
+                String body = p.text.length() > PASSAGE_CHARS ? p.text.substring(0, PASSAGE_CHARS) + "…" : p.text;
+                prompt.append("[D").append(i + 1).append("] ").append(p.post).append(" › ").append(p.title).append('\n')
+                        .append(body.strip()).append("\n\n");
+            }
+            prompt.append("---\n\n");
+        }
         if (!passages.isEmpty()) {
             prompt.append("Passages from marxist.com:\n\n");
             for (int i = 0; i < passages.size(); i++) {

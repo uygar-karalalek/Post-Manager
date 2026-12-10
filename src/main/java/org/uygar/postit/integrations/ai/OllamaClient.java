@@ -63,14 +63,21 @@ public class OllamaClient {
      * Temperature 0: the same item always gets the same verdict.
      */
     public JsonObject chatJson(String system, String user, JsonObject schema) throws IOException, InterruptedException {
+        // stays in memory between the checks of the sources
+        return chatJson(chatModel(), system, user, schema, "30m", 8192);
+    }
+
+    /** {@link #chatJson(String, String, JsonObject)} with the model, the time it stays in memory and the context size. */
+    public JsonObject chatJson(String model, String system, String user, JsonObject schema, String keepAlive, int numCtx)
+            throws IOException, InterruptedException {
         JsonObject body = new JsonObject();
-        body.addProperty("model", chatModel());
+        body.addProperty("model", model);
         body.addProperty("stream", false);
         body.add("format", schema);
-        body.addProperty("keep_alive", "30m");     // stays in memory between the checks of the sources
+        body.addProperty("keep_alive", keepAlive);
         JsonObject options = new JsonObject();
         options.addProperty("temperature", 0);
-        options.addProperty("num_ctx", 8192);
+        options.addProperty("num_ctx", numCtx);
         body.add("options", options);
         JsonArray messages = new JsonArray();
         messages.add(message("system", system));
@@ -100,15 +107,19 @@ public class OllamaClient {
         return vectors;
     }
 
-    /** Embedding vectors made by the given model. */
+    /** Embedding vectors made by the given model, which leaves the memory right after. */
     public List<float[]> embed(String model, List<String> texts) throws IOException, InterruptedException {
+        return embed(model, texts, "0");
+    }
+
+    /** Embedding vectors made by the given model; {@code keepAlive} says how long it stays in memory. */
+    public List<float[]> embed(String model, List<String> texts, String keepAlive) throws IOException, InterruptedException {
         JsonObject body = new JsonObject();
         body.addProperty("model", model);
         JsonArray input = new JsonArray();
         texts.forEach(input::add);
         body.add("input", input);
-        // Out of memory at once: the 8B chat model that comes next needs the space
-        body.addProperty("keep_alive", "0");
+        body.addProperty("keep_alive", keepAlive);
         JsonObject response = send("POST", "/api/embed", body, Duration.ofMinutes(3));
         List<float[]> vectors = new ArrayList<>();
         for (JsonElement row : response.getAsJsonArray("embeddings")) {
