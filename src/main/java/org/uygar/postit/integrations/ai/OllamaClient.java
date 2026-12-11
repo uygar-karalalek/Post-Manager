@@ -32,8 +32,10 @@ public class OllamaClient {
         this.chatModel = chatModel;
     }
 
-    private String base() {
+    /** The address from the settings, else the OLLAMA_BASE_URL environment variable, else 127.0.0.1:11434. */
+    public String base() {
         String value = url.get();
+        if (value == null || value.isBlank()) value = System.getenv("OLLAMA_BASE_URL");
         return value == null || value.isBlank() ? DEFAULT_URL : value.strip().replaceAll("/+$", "");
     }
 
@@ -212,6 +214,60 @@ public class OllamaClient {
             watcher.interrupt();
         }
         return text.toString();
+    }
+
+    /**
+     * One answer, not streamed, from a vision model about one image ({@code image} in base64, no "data:" prefix),
+     * at temperature 0. Stops (and returns null) when {@code cancelled} becomes true.
+     * The errors say what to do: Ollama not running, model not installed, no answer in time.
+     */
+    public String chatImage(String model, String prompt, String image, Duration timeout, String keepAlive,
+                            java.util.function.BooleanSupplier cancelled) throws IOException, InterruptedException {
+        JsonObject body = new JsonObject();
+        body.addProperty("model", model);
+        body.addProperty("stream", false);
+        body.addProperty("keep_alive", keepAlive);
+        JsonObject options = new JsonObject();
+        options.addProperty("temperature", 0);
+        body.add("options", options);
+        JsonObject message = message("user", prompt);
+        JsonArray images = new JsonArray();
+        images.add(image);
+        message.add("images", images);
+        JsonArray messages = new JsonArray();
+        messages.add(message);
+        body.add("messages", messages);
+        HttpRequest request = HttpRequest.newBuilder(URI.create(base() + "/api/chat")).timeout(timeout)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build();
+        java.util.concurrent.CompletableFuture<HttpResponse<String>> pending =
+                http.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        HttpResponse<String> response = null;
+        while (response == null) {
+            if (cancelled.getAsBoolean()) {
+                pending.cancel(true);   // dropping the connection stops Ollama too
+                return null;
+            }
+            try {
+                response = pending.get(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.TimeoutException waiting) {
+                // the model is still reading the image
+            } catch (java.util.concurrent.ExecutionException e) {
+                Throwable cause = e.getCause();
+                if (cause instanceof java.net.http.HttpTimeoutException)
+                    throw new IOException("Nessuna risposta da " + model + " in " + timeout.toSeconds()
+                            + " s: l'immagine è forse troppo grande o il computer è occupato. Riprova.");
+                if (cause instanceof java.net.ConnectException || cause instanceof java.nio.channels.UnresolvedAddressException)
+                    throw new IOException("Ollama non è in esecuzione su " + base() + ": avvialo con \"ollama serve\" e riprova.");
+                throw cause instanceof IOException ? (IOException) cause : new IOException(cause);
+            }
+        }
+        if (response.statusCode() == 404)
+            throw new IOException("Il modello " + model + " non è installato in Ollama. Scaricalo con: ollama pull " + model);
+        if (response.statusCode() >= 400) throw new IOException(ollamaError(response.statusCode(), response.body()));
+        JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
+        if (json.has("error")) throw new IOException(json.get("error").getAsString());
+        return json.getAsJsonObject("message").get("content").getAsString();
     }
 
     private static void closeQuietly(java.io.InputStream stream) {

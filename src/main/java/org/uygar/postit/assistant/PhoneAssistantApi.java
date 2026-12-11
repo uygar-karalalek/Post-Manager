@@ -24,6 +24,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   <li>{@code POST /api/ai/ask} {task, engine, request, text}: one JSON per line while the model writes —
  *       {"sources":[...]}, {"reads":n}, {"wait":seconds}, {"text":"..."}, then {"done":true} or {"error":"..."}.
  *       Closing the connection stops the model.</li>
+ *   <li>{@code POST /api/ai/ocr} {image: base64 JPG/PNG/WebP, request: optional instruction}: {text, seconds, model}
+ *       — the text of a photo, read by the vision model on the PC (see {@link ImageText})</li>
  * </ul>
  */
 public final class PhoneAssistantApi {
@@ -47,6 +49,8 @@ public final class PhoneAssistantApi {
             else if (path.equals("/api/ai/search") && exchange.getRequestMethod().equals("POST")) search(exchange, body(exchange));
             else if (path.equals("/api/ai/ask") && exchange.getRequestMethod().equals("POST")) ask(exchange, body(exchange));
             else if (path.equals("/api/ai/links") && exchange.getRequestMethod().equals("POST")) links(exchange, body(exchange));
+            else if (path.equals("/api/ai/ocr") && exchange.getRequestMethod().equals("POST"))
+                ocr(exchange, body(exchange, ImageText.MAX_BYTES / 3 * 4 + 64 * 1024));
             else send(exchange, 404, error("?"));
         } catch (Exception e) {
             try {
@@ -111,6 +115,10 @@ public final class PhoneAssistantApi {
             engine = MarxistAssistant.Engine.valueOf(string(body, "engine"));
         } catch (Exception e) {
             send(exchange, 400, error("Motore sconosciuto"));
+            return;
+        }
+        if (task == MarxistAssistant.Task.IMAGE_TEXT) {
+            send(exchange, 400, error("Il testo di un'immagine si chiede a /api/ai/ocr"));
             return;
         }
         String request = string(body, "request"), text = string(body, "text");
@@ -238,6 +246,42 @@ public final class PhoneAssistantApi {
         }
     }
 
+    /** The text of the phone's photo; Ollama is called only from here, on the PC. */
+    private void ocr(HttpExchange exchange, JsonObject body) throws Exception {
+        byte[] image;
+        try {
+            image = java.util.Base64.getMimeDecoder().decode(string(body, "image"));
+        } catch (IllegalArgumentException e) {
+            send(exchange, 400, error("L'immagine non è arrivata intera: riprova"));
+            return;
+        }
+        if (ImageText.format(image) == null) {
+            send(exchange, 400, error("Manda un'immagine JPG, PNG o WebP"));
+            return;
+        }
+        if (!BUSY.tryAcquire()) {
+            send(exchange, 409, error("Il PC sta già rispondendo a un'altra domanda: riprova tra poco"));
+            return;
+        }
+        try {
+            long begin = System.nanoTime();
+            String text;
+            try {
+                text = new ImageText(ollama).read(image, string(body, "request"), () -> false);
+            } catch (IOException e) {
+                send(exchange, 502, error(e.getMessage()));
+                return;
+            }
+            JsonObject answer = new JsonObject();
+            answer.addProperty("text", text == null ? "" : text);
+            answer.addProperty("seconds", (System.nanoTime() - begin) / 1_000_000_000L);
+            answer.addProperty("model", ImageText.model());
+            send(exchange, 200, answer);
+        } finally {
+            BUSY.release();
+        }
+    }
+
     /** The response stream; a failed write means the phone closed the connection, which stops the model. */
     private static final class Stream {
         final OutputStream out;
@@ -294,8 +338,12 @@ public final class PhoneAssistantApi {
     }
 
     private static JsonObject body(HttpExchange exchange) throws IOException {
+        return body(exchange, 2 * 1024 * 1024);
+    }
+
+    private static JsonObject body(HttpExchange exchange, int limit) throws IOException {
         try (InputStream in = exchange.getRequestBody()) {
-            String text = new String(in.readNBytes(2 * 1024 * 1024), StandardCharsets.UTF_8);
+            String text = new String(in.readNBytes(limit), StandardCharsets.UTF_8);
             var parsed = JsonParser.parseString(text.isBlank() ? "{}" : text);
             return parsed.isJsonObject() ? parsed.getAsJsonObject() : new JsonObject();
         }

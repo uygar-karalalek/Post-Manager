@@ -25,7 +25,9 @@ public final class MarxistAssistant {
         LINK("Aggiungi link a un mio testo", "Facoltativo: su cosa mettere i link (es. \"solo sulla storia\")", 0),
         SUMMARY("Riassumi un post", "Facoltativo: su cosa concentrarsi (es. \"cosa devo ancora fare\")", 0.3),
         POST_ASK("Domande su un post", "La tua domanda sul post (es. \"cosa abbiamo deciso sul circolo?\")", 0.3),
-        CHECK("Controlla un mio testo (errori e fonti)", "Facoltativo: cosa controllare (es. \"soprattutto le date\")", 0.2);
+        CHECK("Controlla un mio testo (errori e fonti)", "Facoltativo: cosa controllare (es. \"soprattutto le date\")", 0.2),
+        IMAGE_TEXT("Testo da un'immagine (foto, screenshot)",
+                "Facoltativo: un'istruzione diversa (es. \"come tabella markdown\", \"le voci dello scontrino in JSON\")", 0);
 
         public final String label, hint;
 

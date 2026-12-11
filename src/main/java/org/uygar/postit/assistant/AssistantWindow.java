@@ -51,6 +51,11 @@ public final class AssistantWindow {
     private final VBox sources = new VBox(4);
     private final AtomicBoolean cancelled = new AtomicBoolean();
     private volatile boolean running;
+    // Testo da un'immagine: the chosen image, shown small
+    private byte[] image;
+    private final Label imageName = new Label("Nessuna immagine: sceglila, incollala (Ctrl+V) o trascinala qui");
+    private final javafx.scene.image.ImageView preview = new javafx.scene.image.ImageView();
+    private final VBox imageField;
 
     public static void show(Window owner, OllamaClient ollama) {
         if (open == null) open = new AssistantWindow(owner, ollama);
@@ -60,7 +65,7 @@ public final class AssistantWindow {
     }
 
     /**
-     * Opens the window on a text from a document (the editor's ★ AI) with the task chosen and starts at once with the
+     * Opens the window on a text from a document (the editor's AI button) with the task chosen and starts at once with the
      * articles + the standard model: the document itself is never changed from here.
      */
     public static void showFor(Window owner, OllamaClient ollama, MarxistAssistant.Task task, String documentText) {
@@ -89,7 +94,7 @@ public final class AssistantWindow {
         this.ollama = ollama;
         this.assistant = new MarxistAssistant(ollama);
 
-        // Header: red band with the gold star
+        // Header: badge, name and what it works on
         HBox badge = new HBox();
         badge.setAlignment(Pos.CENTER);
         Label title = new Label();
@@ -119,6 +124,25 @@ public final class AssistantWindow {
         text.setWrapText(true);
         text.setPrefRowCount(6);
         text.setPromptText("Incolla qui il testo");
+        Button chooseImage = new Button("Scegli immagine...");
+        chooseImage.setOnAction(e -> chooseImage());
+        Button pasteImage = new Button("Incolla immagine");
+        pasteImage.setOnAction(e -> pasteImage());
+        chooseImage.setMinWidth(Region.USE_PREF_SIZE);
+        pasteImage.setMinWidth(Region.USE_PREF_SIZE);
+        imageName.getStyleClass().add("muted");
+        imageName.setWrapText(true);
+        HBox imageButtons = new HBox(10, chooseImage, pasteImage, imageName);
+        imageButtons.setAlignment(Pos.CENTER_LEFT);
+        preview.setPreserveRatio(true);
+        preview.setFitHeight(150);
+        preview.setFitWidth(420);
+        preview.setVisible(false);
+        preview.setManaged(false);
+        Label imageLabel = new Label("Immagine (JPG, PNG o WebP)");
+        imageLabel.getStyleClass().add("field-label");
+        imageField = new VBox(6, imageLabel, imageButtons, preview);
+
         taskChoice.valueProperty().addListener((obs, old, task) -> updateTask());
         updateTask();
 
@@ -154,7 +178,7 @@ public final class AssistantWindow {
         HBox hero = new HBox(14, badge, titles, heroSpace, heroRight);
         hero.setAlignment(Pos.CENTER_LEFT);
         hero.getStyleClass().add("ai-hero");
-        VBox panel = new VBox(10, choices, request, textLabel, text, buttons);
+        VBox panel = new VBox(10, choices, request, textLabel, text, imageField, buttons);
         panel.getStyleClass().add("ai-panel");
         VBox top = new VBox(12, hero, panel);
 
@@ -177,7 +201,27 @@ public final class AssistantWindow {
             if (e.getCode() == KeyCode.ENTER && e.isShortcutDown()) {
                 start();
                 e.consume();
+            } else if (e.getCode() == KeyCode.V && e.isShortcutDown() && !running
+                    && taskChoice.getValue() == MarxistAssistant.Task.IMAGE_TEXT
+                    && (javafx.scene.input.Clipboard.getSystemClipboard().hasImage()
+                    || javafx.scene.input.Clipboard.getSystemClipboard().hasFiles())) {
+                pasteImage();
+                e.consume();
             }
+        });
+        // An image file dropped anywhere on the window: its text
+        root.setOnDragOver(e -> {
+            if (!running && e.getDragboard().hasFiles()) e.acceptTransferModes(javafx.scene.input.TransferMode.COPY);
+        });
+        root.setOnDragDropped(e -> {
+            boolean done = false;
+            if (!running && e.getDragboard().hasFiles() && !e.getDragboard().getFiles().isEmpty()) {
+                taskChoice.setValue(MarxistAssistant.Task.IMAGE_TEXT);
+                loadImage(e.getDragboard().getFiles().get(0).toPath());
+                done = true;
+            }
+            e.setDropCompleted(done);
+            e.consume();
         });
         ThemeRegistry.apply(root, "assistant");
 
@@ -214,6 +258,9 @@ public final class AssistantWindow {
         request.setPromptText(task.hint + "  (Ctrl+Invio per chiedere)");
         boolean link = task == MarxistAssistant.Task.LINK;
         boolean check = task == MarxistAssistant.Task.CHECK;
+        boolean picture = task == MarxistAssistant.Task.IMAGE_TEXT;
+        imageField.setVisible(picture);
+        imageField.setManaged(picture);
         boolean rework = task == MarxistAssistant.Task.REWORK || link || check;
         text.setVisible(rework);
         text.setManaged(rework);
@@ -222,8 +269,8 @@ public final class AssistantWindow {
         textLabel.setText(link ? "Il tuo testo (resta identico: si aggiungono solo i link)"
                 : check ? "Il testo da controllare" : "Testo da rielaborare");
         boolean summary = task.onPost();
-        engineChoice.setDisable(link);
-        mine.setDisable(link || summary);
+        engineChoice.setDisable(link || picture);
+        mine.setDisable(link || summary || picture);
         postField.setVisible(summary);
         postField.setManaged(summary);
         if (summary) loadPosts();
@@ -332,6 +379,23 @@ public final class AssistantWindow {
         MarxistAssistant.Task task = taskChoice.getValue();
         // for a summary the "text" is the name of the post
         String body = task.onPost() ? postChoice.getValue() : text.getText();
+        if (task == MarxistAssistant.Task.IMAGE_TEXT) {
+            if (image == null) {
+                status.setText("Scegli prima un'immagine (o incollala, o trascinala nella finestra).");
+                return;
+            }
+            TextArea area = setPanes(List.of("Testo dall'immagine — " + ImageText.model())).get(0);
+            sources.getChildren().clear();
+            cancelled.set(false);
+            running = true;
+            ask.setDisable(true);
+            stop.setDisable(false);
+            byte[] picture = image;
+            Thread worker = new Thread(() -> imageWork(picture, req, area), "assistant-ocr");
+            worker.setDaemon(true);
+            worker.start();
+            return;
+        }
         if (task == MarxistAssistant.Task.LINK) {
             if (body == null || body.isBlank()) {
                 status.setText("Incolla il testo a cui mettere i link.");
@@ -469,6 +533,95 @@ public final class AssistantWindow {
         ui(() -> status.setText("Aggiorno l'indice dei tuoi documenti…"));
         return assistant.mine(task, req, body, progress -> ui(() ->
                 status.setText("Indicizzo i tuoi documenti (solo quelli nuovi o cambiati): " + progress)));
+    }
+
+    private void chooseImage() {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setTitle("Scegli un'immagine");
+        chooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter(
+                "Immagini (JPG, PNG, WebP)", "*.jpg", "*.jpeg", "*.png", "*.webp", "*.JPG", "*.JPEG", "*.PNG", "*.WEBP"));
+        java.io.File file = chooser.showOpenDialog(stage);
+        if (file != null) loadImage(file.toPath());
+    }
+
+    /** The image file, checked (JPG, PNG, WebP) and shown small; it is only read. */
+    private void loadImage(Path file) {
+        try {
+            if (Files.size(file) > ImageText.MAX_BYTES) {
+                status.setText("L'immagine è troppo grande (più di 25 MB).");
+                return;
+            }
+            byte[] bytes = Files.readAllBytes(file);
+            String format = ImageText.format(bytes);
+            if (format == null) {
+                status.setText("\"" + file.getFileName() + "\" non è un'immagine JPG, PNG o WebP.");
+                return;
+            }
+            setImage(bytes, file.getFileName() + " (" + format + ")");
+        } catch (Exception e) {
+            status.setText("Non riesco a leggere il file: " + e.getMessage());
+        }
+    }
+
+    private void pasteImage() {
+        javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+        try {
+            if (clipboard.hasFiles() && !clipboard.getFiles().isEmpty()) loadImage(clipboard.getFiles().get(0).toPath());
+            else if (clipboard.hasImage()) setImage(ImageText.fromFx(clipboard.getImage()), "Immagine incollata");
+            else status.setText("Negli appunti non c'è un'immagine: copia uno screenshot o una foto, poi Incolla.");
+        } catch (Exception e) {
+            status.setText("Non riesco a incollare l'immagine: " + e.getMessage());
+        }
+    }
+
+    private void setImage(byte[] bytes, String name) {
+        image = bytes;
+        imageName.setText(name);
+        // WebP can't be shown here, but the model reads it
+        javafx.scene.image.Image shown = new javafx.scene.image.Image(new java.io.ByteArrayInputStream(bytes));
+        boolean visible = !shown.isError() && shown.getWidth() > 0;
+        preview.setImage(visible ? shown : null);
+        preview.setVisible(visible);
+        preview.setManaged(visible);
+        status.setText("Premi Chiedi per leggere il testo dell'immagine.");
+    }
+
+    /** The text of the image, from the vision model (10-40 s without a graphics card). */
+    private void imageWork(byte[] picture, String instruction, TextArea area) {
+        long t = System.nanoTime();
+        javafx.animation.Timeline waiting = new javafx.animation.Timeline(new javafx.animation.KeyFrame(
+                javafx.util.Duration.seconds(1), e -> area.setPromptText("⏳ Legge l'immagine (senza scheda grafica 1–2 minuti)…\n\n"
+                + (System.nanoTime() - t) / 1_000_000_000L + " s")));
+        waiting.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        ui(() -> {
+            status.setText("Legge l'immagine con " + ImageText.model() + "…");
+            area.setPromptText("⏳ Carica il modello e legge l'immagine…");
+            waiting.play();
+        });
+        try {
+            String result = new ImageText(ollama).read(picture, instruction, cancelled::get);
+            double seconds = (System.nanoTime() - t) / 1e9;
+            ui(() -> {
+                if (result == null) {
+                    status.setText("Fermato.");
+                    return;
+                }
+                area.setText(result);
+                area.positionCaret(0);
+                status.setText(result.isEmpty() ? String.format("Nessun testo trovato nell'immagine (%.0f s).", seconds)
+                        : String.format("Fatto in %.0f s. \"Copia\" per usarlo altrove.", seconds));
+            });
+        } catch (Exception e) {
+            ui(() -> status.setText("Errore: " + e.getMessage()));
+        } finally {
+            ui(() -> {
+                waiting.stop();
+                area.setPromptText("");
+                running = false;
+                ask.setDisable(false);
+                stop.setDisable(true);
+            });
+        }
     }
 
     /** Links on the user's text; the text itself never changes. */

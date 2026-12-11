@@ -25,7 +25,7 @@ import java.util.Properties;
 
 /**
  * How the assistant looks, chosen in Settings: its name, its symbol or an image of the user's, and its colors.
- * Used by the assistant's window, the sidebar row, the ★ AI button of the editor and (through /api/ai/info) the phone.
+ * Used by the assistant's window, the sidebar row, the AI button of the editor and (through /api/ai/info) the phone.
  * Kept in {@code assistente-aspetto.properties}; the image is copied next to it.
  */
 public final class AssistantLook {
@@ -57,7 +57,7 @@ public final class AssistantLook {
         }
     }
 
-    public static final String[] SYMBOLS = {"✦", "◆", "●", "✎", "☀", "✿", "♣", "★", "?", "A"};
+    public static final String[] SYMBOLS = {"●", "◆", "■", "✎", "?", "A", "☀", "✿", "♣"};
 
     public final String name, symbol;
     public final Palette palette;
@@ -105,7 +105,7 @@ public final class AssistantLook {
             palette = Palette.BLUE;
         }
         Path image = "si".equals(p.getProperty("immagine")) && Files.isRegularFile(imageFile()) ? imageFile() : null;
-        return new AssistantLook(name.isEmpty() ? "Assistente" : name, p.getProperty("simbolo", "✦"), palette, image);
+        return new AssistantLook(name.isEmpty() ? "Assistente" : name, p.getProperty("simbolo", "●"), palette, image);
     }
 
     private static void save(AssistantLook look) {
@@ -218,7 +218,7 @@ public final class AssistantLook {
         Runnable store = () -> {
             AssistantLook now = get();
             String typed = name.getText() == null ? "" : name.getText().strip();
-            String sym = symbol.getValue() == null || symbol.getValue().isBlank() ? "✦" : symbol.getValue().strip();
+            String sym = symbol.getValue() == null || symbol.getValue().isBlank() ? "●" : symbol.getValue().strip();
             if (sym.codePointCount(0, sym.length()) > 2) sym = sym.substring(0, sym.offsetByCodePoints(0, 2));
             save(new AssistantLook(typed.isEmpty() ? "Assistente" : typed, sym,
                     colors.getValue() == null ? Palette.BLUE : colors.getValue(), now.image));

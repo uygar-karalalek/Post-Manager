@@ -262,7 +262,7 @@ public final class BoardEditor {
     private static final String TOOLTIP_AI = "L'assistente su questo documento (lo legge soltanto)";
 
     /**
-     * ★ AI › Controlla / Chiedi: the assistant window opens on the text of this document. Controlla starts at once
+     * AI button › Controlla / Chiedi: the assistant window opens on the text of this document. Controlla starts at once
      * (errors, doubtful facts, which articles support it); Chiedi waits for what to do with the text. The document is
      * only read.
      */
@@ -283,7 +283,7 @@ public final class BoardEditor {
     }
 
     /**
-     * ★ AI › Aggiungi link: the assistant reads the text of the board and proposes links to marxist.com articles on
+     * AI button › Aggiungi link: the assistant reads the text of the board and proposes links to marxist.com articles on
      * exact phrases of it; the board wraps those phrases in links and changes nothing else (it checks), as one step
      * of undo. Nothing is saved until the user saves.
      */
