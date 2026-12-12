@@ -1415,6 +1415,68 @@
   }
   B.insertText = function (text) { if (editing) { document.execCommand('insertText', false, text); changed(); } };
   B.insertHtml = function (html) { if (editing) { document.execCommand('insertHTML', false, html); changed(); } };
+  // ------------------------------------------------------------------ find (Ctrl+F)
+  // Every match gets a yellow box, the current one orange, and the view glides to it. The boxes live in their
+  // own layer of the world (never in the elements), so the document itself is never touched by a search.
+  var findLayer = null, findState = null;
+  function findBoxes() {
+    if (!findLayer) { findLayer = h('div'); findLayer.id = 'pm-find'; findLayer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none'; }
+    if (findLayer.parentNode !== world) world.appendChild(findLayer);
+    findLayer.innerHTML = '';
+    return findLayer;
+  }
+  B.find = function (q, cs, dir) {
+    var blocks = /^(P|DIV|LI|H[1-6]|TD|TH|BLOCKQUOTE|PRE|TR|TABLE|UL|OL|SECTION|ARTICLE|DT|DD|FIGCAPTION|CAPTION)$/;
+    function blockOf(n) { var e = n.parentNode; while (e && e !== els && !(e.nodeType === 1 && blocks.test(e.nodeName))) e = e.parentNode; return e; }
+    function elOf(n) { var e = n; while (e && e.parentNode !== els) e = e.parentNode; return e; }
+    var walker = document.createTreeWalker(els, NodeFilter.SHOW_TEXT, null, false);
+    var text = '', nodes = [], starts = [], lastBlock = null, n;
+    while ((n = walker.nextNode())) {
+      var pn = n.parentNode.nodeName; if (pn === 'SCRIPT' || pn === 'STYLE') continue;
+      var b = blockOf(n); if (lastBlock !== null && b !== lastBlock) text += '\n'; lastBlock = b;
+      nodes.push(n); starts.push(text.length); text += n.nodeValue;
+    }
+    // lower case and without accents ("perche" finds "perché"), one letter for one letter so positions stay right
+    function low(x) { if (cs) return x; var r = ''; for (var i = 0; i < x.length; i++) { var c = x.charAt(i).toLowerCase();
+        if (c.length !== 1) c = x.charAt(i); var d = c.normalize ? c.normalize('NFD').charAt(0) : c; r += /[a-z]/.test(d) ? d : c; } return r; }
+    var hay = low(text), needle = low(q || ''), matches = [];
+    if (needle.length) { var i = hay.indexOf(needle); while (i >= 0) { matches.push(i); i = hay.indexOf(needle, i + needle.length); } }
+    var layer = findBoxes();
+    if (!matches.length) { findState = null; return '0/0'; }
+    var idx;
+    if (findState && findState.q === needle && findState.cs === cs && findState.n === matches.length)
+      idx = dir > 0 ? (findState.idx + 1) % matches.length : dir < 0 ? (findState.idx - 1 + matches.length) % matches.length : findState.idx;
+    else idx = dir < 0 ? matches.length - 1 : 0;
+    findState = { q: needle, cs: cs, idx: idx, n: matches.length };
+    function at(off, end) { for (var k = 0; k < nodes.length; k++) { var len = nodes[k].nodeValue.length;
+        if (off >= starts[k] && (end ? off <= starts[k] + len : off < starts[k] + len)) return [nodes[k], off - starts[k]]; } return null; }
+    var current = null;
+    matches.forEach(function (m, j) {
+      var s = at(m, false), e = at(m + needle.length, true);
+      if (!s || !e) return;
+      var range = document.createRange(); range.setStart(s[0], s[1]); range.setEnd(e[0], e[1]);
+      each(range.getClientRects(), function (rc) {
+        if (rc.width < 1 && rc.height < 1) return;
+        var p = toWorld(rc.left, rc.top), box = h('div');
+        box.style.cssText = 'position:absolute;left:' + (p.x - 1) + 'px;top:' + (p.y - 1) + 'px;width:' + (rc.width / cam.z + 2) + 'px;height:'
+          + (rc.height / cam.z + 2) + 'px;border-radius:3px;background:' + (j === idx ? 'rgba(255,140,0,.55)' : 'rgba(255,214,0,.45)')
+          + ';box-shadow:' + (j === idx ? '0 0 0 2px #e67700' : 'none');
+        layer.appendChild(box);
+        if (j === idx && !current) current = { x: p.x, y: p.y, w: rc.width / cam.z, h: rc.height / cam.z, el: elOf(s[0]) };
+      });
+    });
+    if (current) {
+      // into view: the zoom stays unless the text would be too small to read
+      var z = Math.max(goalFrom().z, 0.8), cx = current.x + current.w / 2, cy = current.y + current.h / 2;
+      var sx = cx * cam.z + cam.x, sy = cy * cam.z + cam.y;
+      if (dir !== 0 || sx < 60 || sy < 60 || sx > innerWidth - 60 || sy > innerHeight - 110 || z !== cam.z) {
+        goal = { z: z, x: innerWidth / 2 - cx * z, y: (innerHeight - 50) / 2 - cy * z }; glide();
+      }
+    }
+    return (idx + 1) + '/' + matches.length;
+  };
+  B.findClear = function () { findState = null; if (findLayer) findLayer.innerHTML = ''; };
+
   // The text of the board: the assistant reads it to choose where to put links
   B.plainText = function () { if (editing) stopEditing(); return els.innerText || ''; };
   // Links from the assistant ([{phrase, url}]): each phrase becomes a link where it is written, inside one piece of

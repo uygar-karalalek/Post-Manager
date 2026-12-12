@@ -60,15 +60,28 @@ final class FindBar extends HBox {
             "  return (idx + 1) + '/' + matches.length;",
             "};");
 
-    private final Supplier<Optional<WebView>> page;
+    /** Finds the query: returns "n/total" ("0/0" when nothing). dir: 1 next, -1 previous, 0 the current one. */
+    interface Finder {
+        String find(String query, boolean matchCase, int dir);
+    }
+
+    private final Finder finder;
+    private final Runnable onHide;
     private final Runnable focusPage;
     private final TextField field = new TextField();
     private final CheckBox matchCase = new CheckBox("Maiuscole/minuscole");
     private final Label result = new Label();
 
     FindBar(Supplier<Optional<WebView>> page, Runnable focusPage) {
+        this(pageFinder(page), () -> {
+        }, focusPage);
+    }
+
+    /** A bar with its own way of finding (the board marks the matches itself); {@code onHide} clears the marks. */
+    FindBar(Finder finder, Runnable onHide, Runnable focusPage) {
         super(8);
-        this.page = page;
+        this.finder = finder;
+        this.onHide = onHide;
         this.focusPage = focusPage;
         getStyleClass().add("find-bar");
         setAlignment(Pos.CENTER_LEFT);
@@ -81,6 +94,9 @@ final class FindBar extends HBox {
         field.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ENTER) {
                 find(event.isShiftDown() ? -1 : 1);
+                event.consume();
+            } else if (event.getCode() == KeyCode.ESCAPE) {
+                hide();
                 event.consume();
             }
         });
@@ -123,6 +139,7 @@ final class FindBar extends HBox {
         setVisible(false);
         setManaged(false);
         result.setText("");
+        onHide.run();
         focusPage.run(); // back in the text, with the match found still selected
     }
 
@@ -140,24 +157,29 @@ final class FindBar extends HBox {
         if (query.isEmpty()) {
             result.setText("");
             field.setStyle("");
+            onHide.run();
             return;
         }
-        Object answer = page.get().map(view -> {
-            try {
-                view.getEngine().executeScript(SCRIPT);
-                return view.getEngine().executeScript("window.__pmFind(" + jsString(query) + ", "
-                        + matchCase.isSelected() + ", " + dir + ")");
-            } catch (RuntimeException e) {
-                return "0/0";
-            }
-        }).orElse("0/0");
+        String answer;
+        try {
+            answer = finder.find(query, matchCase.isSelected(), dir);
+        } catch (RuntimeException e) {
+            answer = "0/0";
+        }
         String[] parts = String.valueOf(answer).split("/");
         boolean found = parts.length == 2 && !parts[1].equals("0");
         result.setText(found ? parts[0] + " di " + parts[1] : "Nessun risultato");
         field.setStyle(found ? "" : "-fx-background-color: #f6d5d5; -fx-text-fill: #7a1c1c;");
     }
 
-    private static String jsString(String value) {
+    private static Finder pageFinder(Supplier<Optional<WebView>> page) {
+        return (query, matchCase, dir) -> String.valueOf(page.get().map(view -> {
+            view.getEngine().executeScript(SCRIPT);
+            return view.getEngine().executeScript("window.__pmFind(" + jsString(query) + ", " + matchCase + ", " + dir + ")");
+        }).orElse("0/0"));
+    }
+
+    static String jsString(String value) {
         StringBuilder out = new StringBuilder("'");
         for (char c : value.toCharArray()) {
             if (c == '\\' || c == '\'') out.append('\\').append(c);

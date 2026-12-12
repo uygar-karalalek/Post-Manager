@@ -72,6 +72,13 @@ public final class BoardEditor {
     private final WebEngine engine = view.getEngine();
     private final Label status = new Label("Apertura...");
     private final Label counter = new Label();
+    // Ctrl+F: the matches are marked on the board, never in the document
+    private final FindBar findBar = new FindBar(
+            (query, matchCase, dir) -> this.ready ? String.valueOf(call("find", query, matchCase, dir)) : "0/0",
+            () -> {
+                if (this.ready) call("findClear");
+            },
+            view::requestFocus);
     private final ToggleButton dark = new ToggleButton("☾");
     private Runnable restyleWindow;
     private BorderPane root;
@@ -89,6 +96,9 @@ public final class BoardEditor {
     private String notice;
     private long noticeUntil;
     private static File lastFolder;
+    /** A word to search as soon as the document is open (from "Cerca in tutti i post"). */
+    private static final java.util.Map<String, String> FIND_ON_OPEN = new java.util.HashMap<>();
+    private static final String FIND = "pm.find";
 
     private BoardEditor(String key, Window owner, String title, Colore colore, String seedTitle, String seedText,
                         DocumentEditor.Storage storage, Consumer<List<WebLink>> onLinksFound) {
@@ -117,6 +127,7 @@ public final class BoardEditor {
         BoardEditor editor = new BoardEditor(key, owner, title, colore, seedTitle, seedText, storage, onLinksFound);
         editor.build();
         SingleWindows.register(DocumentEditor.EDITOR + key, editor.stage);
+        editor.stage.getProperties().put(FIND, (Consumer<String>) editor::findNowOrLater);
         editor.stage.show();
         editor.engine.loadContent(PAGE);
     }
@@ -127,7 +138,7 @@ public final class BoardEditor {
         root = new BorderPane();
         root.setId("documentEditor");
         root.getStyleClass().addAll("window-root", "board-editor");
-        root.setTop(buildToolbar());
+        root.setTop(new javafx.scene.layout.VBox(buildToolbar(), findBar));
         root.setCenter(view);
         root.setBottom(buildStatusBar());
         dark.setSelected(WindowModes.getBoolean(DARK));
@@ -253,7 +264,8 @@ public final class BoardEditor {
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox toolbar = new HBox(10, swatch, name, spacer, history, viewBox, ai, sync, save, more);
+        Button find = toolbarButton("Cerca", "Cerca una parola o una frase nel documento (Ctrl+F)", () -> findBar.show(null));
+        HBox toolbar = new HBox(10, swatch, name, spacer, find, history, viewBox, ai, sync, save, more);
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.getStyleClass().add("document-toolbar");
         return toolbar;
@@ -409,6 +421,35 @@ public final class BoardEditor {
         status.setText(lastSavedBody == null ? "Nuova lavagna" : wasPage ? "Documento aperto come pagina sulla lavagna" : "Salvato");
         view.requestFocus();
         Platform.runLater(this::offerDraft);
+        String query = FIND_ON_OPEN.remove(key);
+        if (query != null) Platform.runLater(() -> findNowOrLater(query));
+    }
+
+    /**
+     * Searches the query in the document of {@code key} (open or just opened): the find bar opens with the matches
+     * marked. Several words that are not together in the text: the longest of them is searched.
+     */
+    public static void findOnOpen(String key, String query) {
+        if (query == null || query.isBlank()) return;
+        Object find = SingleWindows.get(DocumentEditor.EDITOR + key).map(stage -> stage.getProperties().get(FIND)).orElse(null);
+        if (find instanceof Consumer) {
+            @SuppressWarnings("unchecked") Consumer<String> consumer = (Consumer<String>) find;
+            consumer.accept(query);
+        } else FIND_ON_OPEN.put(key, query);
+    }
+
+    private void findNowOrLater(String query) {
+        if (!ready) {
+            FIND_ON_OPEN.put(key, query);
+            return;
+        }
+        String text = query.strip();
+        if ("0/0".equals(String.valueOf(call("find", text, false, 0)))) {
+            String longest = text;
+            for (String word : text.split("\\s+")) if (word.length() > 0 && (longest.equals(text) || word.length() > longest.length())) longest = word;
+            text = longest;
+        }
+        findBar.show(text);
     }
 
     private static String seed(String seedTitle, String seedText) {
@@ -499,8 +540,13 @@ public final class BoardEditor {
         Runnable action = null;
         boolean writing = ready && view.isFocused() && isWriting();
         if (code == KeyCode.F1) action = this::showShortcuts;
+        else if (code == KeyCode.F3) action = () -> {
+            if (findBar.isOpen()) findBar.find(event.isShiftDown() ? -1 : 1);
+            else findBar.show(null);
+        };
         else if (event.isShortcutDown() && !event.isAltDown()) {
-            if (code == KeyCode.S) action = this::save;
+            if (code == KeyCode.F) action = () -> findBar.show(null);
+            else if (code == KeyCode.S) action = this::save;
             else if (code == KeyCode.W) action = this::requestClose;
             else if (code == KeyCode.O) action = this::importDocument;
             else if (code == KeyCode.E && event.isShiftDown()) action = this::exportHtml;
@@ -557,6 +603,7 @@ public final class BoardEditor {
                 new String[]{"Ctrl+B · Ctrl+I · Ctrl+U", "Grassetto, corsivo, sottolineato"},
                 new String[]{"Ctrl+K", "Link"},
                 new String[]{"Documento"},
+                new String[]{"Ctrl+F  ·  F3", "Cerca nel documento (Invio: successivo, Maiusc+Invio: precedente)"},
                 new String[]{"Ctrl+S", "Salva"},
                 new String[]{"Ctrl+O", "Importa un documento come pagina"},
                 new String[]{"Ctrl+W", "Chiudi"},

@@ -398,6 +398,7 @@ public class AppController extends BaseController {
                 new String[]{"Esc", "Nessun post-it scelto"},
                 new String[]{"Post"},
                 new String[]{"Ctrl+Shift+N", "Nuovo post"},
+                new String[]{"Ctrl+Shift+F", "Cerca in tutti i post (titoli, testi e documenti interi)"},
                 new String[]{"Ctrl+1 … 9", "Apri uno dei primi nove post"},
                 new String[]{"Alt+↑  ·  Alt+↓", "Post precedente, successivo"},
                 new String[]{"Ctrl+0", "Agenda"},
@@ -421,6 +422,26 @@ public class AppController extends BaseController {
     public void onFocusPostSearch() {
         searchField.requestFocus();
         searchField.selectAll();
+    }
+
+    /** "Cerca in tutti i post": any word in the titles, texts and whole documents of every post. */
+    @FXML
+    public void onSearchEverywhere() {
+        String typed = searchField.getText();
+        org.uygar.postit.controllers.application.GlobalSearchWindow.show(getStage(), dataMiner, this::openDocumentAndFind, typed);
+    }
+
+    /** Shows the post-it in its post and opens its document with the query searched in it. */
+    public void openDocumentAndFind(int postId, int postItId, String query) {
+        openPostIt(postId, postItId);
+        PostController workspace = workspaces.get(postId);
+        if (workspace == null) return;
+        workspace.postItGrid.getPostItOrganizer().getList().stream().filter(p -> p.getId() == postItId).findFirst()
+                .filter(org.uygar.postit.post.PostIt::hasDocument)
+                .ifPresent(postIt -> {
+                    workspace.postItGrid.openDocumentEditor(postIt);
+                    org.uygar.postit.controllers.post.document.BoardEditor.findOnOpen(postIt.getDataCreazione().toString(), query);
+                });
     }
 
     @FXML

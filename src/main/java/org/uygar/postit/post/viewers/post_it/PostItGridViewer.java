@@ -18,6 +18,8 @@ import org.uygar.postit.post.Post;
 import org.uygar.postit.post.PostIt;
 import org.uygar.postit.post.viewers.post_it.post_it_viewer.PostItViewer;
 
+import org.uygar.postit.post.search.DocumentSearch;
+
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -59,6 +61,7 @@ public class PostItGridViewer extends FlowPane {
 
     private Predicate<PostIt> savedFilter = postIt -> true;
     private String search = "";
+    private final int postId;
     private StateFilter stateFilter = StateFilter.ALL;
     private boolean rowMode;
     private PostItViewer selectedViewer;
@@ -68,6 +71,7 @@ public class PostItGridViewer extends FlowPane {
 
     public PostItGridViewer(Post post, DataMiner miner) {
         this.postItOrganizer = new PostItContainerOrganizer(post, miner);
+        this.postId = post.getId();
         this.setHgap(H_GAP);
         this.setVgap(V_GAP);
         this.setPadding(new Insets(PADDING));
@@ -99,11 +103,14 @@ public class PostItGridViewer extends FlowPane {
     public void refreshView() {
         List<PostIt> postIts = new ArrayList<>(postItOrganizer.getList());
         postItOrganizer.getSortType().sort(postIts);
-        String needle = search.toLowerCase().strip();
+        List<String> words = DocumentSearch.words(search);
+        // the whole text of the documents too, not only titles and excerpts (read only, kept until they change)
+        Map<Integer, String> documents = words.isEmpty() ? Map.of()
+                : DocumentSearch.foldedTextsOfPost(postItOrganizer.getDataMiner(), postId);
         List<Node> shown = new ArrayList<>();
         for (PostIt postIt : postIts) {
             if (!savedFilter.test(postIt) || !stateFilter.test(postIt)) continue;
-            if (!needle.isEmpty() && !matches(postIt, needle)) continue;
+            if (!words.isEmpty() && !matches(postIt, words, documents.get(postIt.getId()))) continue;
             shown.add(viewerOf(postIt));
         }
         if (shown.isEmpty()) {
@@ -117,13 +124,13 @@ public class PostItGridViewer extends FlowPane {
         else if (selectedViewer != null) selectedViewer.pseudoClassStateChanged(SELECTED, true);
     }
 
-    private static boolean matches(PostIt postIt, String needle) {
-        return contains(postIt.getTitolo(), needle) || contains(postIt.getTesto(), needle)
-                || postIt.getLinks().stream().anyMatch(link -> contains(link.getUrl(), needle));
-    }
-
-    private static boolean contains(String value, String needle) {
-        return value != null && value.toLowerCase().contains(needle);
+    /** Every word somewhere in the title, the text, the links or the document. */
+    private static boolean matches(PostIt postIt, List<String> words, String document) {
+        StringBuilder all = new StringBuilder(DocumentSearch.fold(postIt.getTitolo())).append('\n')
+                .append(DocumentSearch.fold(postIt.getTesto()));
+        postIt.getLinks().forEach(link -> all.append('\n').append(DocumentSearch.fold(link.getUrl())));
+        if (document != null) all.append('\n').append(document);
+        return DocumentSearch.containsAll(all.toString(), words);
     }
 
     private PostItViewer viewerOf(PostIt postIt) {

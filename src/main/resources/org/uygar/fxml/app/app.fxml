@@ -9,6 +9,7 @@
 <?import javafx.scene.control.RadioMenuItem?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.SeparatorMenuItem?>
+<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.control.Tooltip?>
@@ -97,6 +98,9 @@
                         <MenuItem mnemonicParsing="false" onAction="#onFocusPostItSearch" text="Cerca nei post-it">
                            <accelerator><KeyCodeCombination alt="UP" code="F" control="UP" meta="UP" shift="UP" shortcut="DOWN" /></accelerator>
                         </MenuItem>
+                        <MenuItem mnemonicParsing="false" onAction="#onSearchEverywhere" text="Cerca in tutti i post...">
+                           <accelerator><KeyCodeCombination alt="UP" code="F" control="UP" meta="UP" shift="DOWN" shortcut="DOWN" /></accelerator>
+                        </MenuItem>
                         <MenuItem mnemonicParsing="false" onAction="#onToggleFullScreen" text="Schermo intero">
                            <accelerator><KeyCodeCombination alt="UP" code="F11" control="UP" meta="UP" shift="UP" shortcut="UP" /></accelerator>
                         </MenuItem>
@@ -161,6 +165,7 @@
                         </Button>
                      </children>
                   </HBox>
+                  <Hyperlink focusTraversable="false" onAction="#onSearchEverywhere" styleClass="search-everywhere" text="Cerca una parola in tutti i post  (Ctrl+Shift+F)" />
                   <HBox fx:id="agendaRow" alignment="CENTER_LEFT" onMouseClicked="#onShowAgenda" spacing="10.0" styleClass="post-row, agenda-row">
                      <children>
                         <Label styleClass="post-avatar, agenda-avatar" text="✓" />
