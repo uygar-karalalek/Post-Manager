@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Servizi › Assistente marxist.com: answers, articles, reworked texts and study questions,
  * with the search in the marxist.com articles, the trained model, or both. "Confronta" runs all three
  * on the same request side by side, and keeps the result in {@code <data>/marxist-ai/confronti/}.
+ * Every request and its answers also go in the Cronologia (Ctrl+H), from where they can be read again without the model.
  */
 public final class AssistantWindow {
 
@@ -173,7 +174,11 @@ public final class AssistantWindow {
 
         Region heroSpace = new Region();
         HBox.setHgrow(heroSpace, Priority.ALWAYS);
-        VBox heroRight = new VBox(4, local, folder);
+        Button history = new Button("Cronologia (Ctrl+H)");
+        history.getStyleClass().add("ai-link-button");
+        history.setFocusTraversable(false);
+        history.setOnAction(e -> showHistory());
+        VBox heroRight = new VBox(4, local, history, folder);
         heroRight.setAlignment(Pos.CENTER_RIGHT);
         HBox hero = new HBox(14, badge, titles, heroSpace, heroRight);
         hero.setAlignment(Pos.CENTER_LEFT);
@@ -200,6 +205,9 @@ public final class AssistantWindow {
         root.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (e.getCode() == KeyCode.ENTER && e.isShortcutDown()) {
                 start();
+                e.consume();
+            } else if (e.getCode() == KeyCode.H && e.isShortcutDown()) {
+                showHistory();
                 e.consume();
             } else if (e.getCode() == KeyCode.V && e.isShortcutDown() && !running
                     && taskChoice.getValue() == MarxistAssistant.Task.IMAGE_TEXT
@@ -245,6 +253,66 @@ public final class AssistantWindow {
 
         setPanes(List.of("Risposta"));
         showReadiness();
+    }
+
+    private void showHistory() {
+        AssistantHistoryWindow.show(stage, this::restore);
+    }
+
+    /** The task works on the text box (or on a post): only then is the text part of the request. */
+    private static boolean usesText(MarxistAssistant.Task task) {
+        return task == MarxistAssistant.Task.REWORK || task == MarxistAssistant.Task.LINK
+                || task == MarxistAssistant.Task.CHECK || task.onPost();
+    }
+
+    private static AssistantHistory.Entry historyEntry(MarxistAssistant.Task task, String engine, String req, String body) {
+        return AssistantHistory.entry(task, engine, req, usesText(task) ? body : "", "pc");
+    }
+
+    /** An old request from the Cronologia, shown again as it was: nothing is asked to the model. */
+    private void restore(AssistantHistory.Entry entry) {
+        stage.show();
+        stage.toFront();
+        if (running) {
+            status.setText("Sta ancora lavorando: premi Ferma, poi riapri la richiesta dalla cronologia.");
+            return;
+        }
+        MarxistAssistant.Task task = entry.taskValue();
+        taskChoice.setValue(task);
+        request.setText(entry.request == null ? "" : entry.request);
+        if (task.onPost()) postChoice.setValue(entry.text);
+        else if (usesText(task)) text.setText(entry.text == null ? "" : entry.text);
+        if (entry.engine != null && engineChoice.getItems().contains(entry.engine)) engineChoice.setValue(entry.engine);
+        if (task == MarxistAssistant.Task.IMAGE_TEXT) {
+            Path picture = AssistantHistory.imageOf(entry);
+            try {
+                if (picture != null && Files.exists(picture)) setImage(Files.readAllBytes(picture), "Immagine dalla cronologia");
+            } catch (Exception ignored) {
+                // the text is there anyway
+            }
+        }
+        List<String> titles = new ArrayList<>();
+        for (AssistantHistory.Pane pane : entry.panes) titles.add(pane.title == null ? "Risposta" : pane.title);
+        if (titles.isEmpty()) titles.add("Risposta");
+        List<TextArea> areas = setPanes(titles);
+        for (int i = 0; i < entry.panes.size(); i++) {
+            AssistantHistory.Pane pane = entry.panes.get(i);
+            TextArea area = areas.get(i);
+            if (pane.html != null) area.getProperties().put("html", pane.html);
+            area.setText(pane.text == null ? "" : pane.text);
+            area.positionCaret(0);
+        }
+        sources.getChildren().clear();
+        for (AssistantHistory.Source source : entry.sources) {
+            Hyperlink link = new Hyperlink(source.title);
+            if (source.url != null && !source.url.isBlank()) {
+                link.setTooltip(new Tooltip(source.url));
+                link.setOnAction(e -> DesktopIntegration.openUrl(source.url));
+            }
+            sources.getChildren().add(link);
+        }
+        status.setText("Dalla cronologia, " + entry.when + ("telefono".equals(entry.from) ? " (dal telefono)" : "")
+                + ": la risposta salvata, il modello non è stato richiamato. Premi Chiedi solo se vuoi rifarla.");
     }
 
     private static VBox field(String label, Control control) {
@@ -512,6 +580,10 @@ public final class AssistantWindow {
                     if (p.url.equals(urls.get(n))) out.append(p.text.strip()).append("\n\n");
                 out.append("――――――――\n\n");
             }
+            AssistantHistory.Entry entry = historyEntry(task, SEARCH_ONLY, req, body);
+            entry.panes.add(new AssistantHistory.Pane("Passaggi più vicini, dagli articoli", ownText + out, null));
+            for (MarxistIndex.Passage p : articles) entry.sources.add(source(p));
+            AssistantHistory.add(entry);
             ui(() -> {
                 showSources(articles, seconds);
                 area.setText(ownText + out);
@@ -601,6 +673,12 @@ public final class AssistantWindow {
         try {
             String result = new ImageText(ollama).read(picture, instruction, cancelled::get);
             double seconds = (System.nanoTime() - t) / 1e9;
+            if (result != null && !result.isBlank()) {
+                AssistantHistory.Entry entry = historyEntry(MarxistAssistant.Task.IMAGE_TEXT, "", instruction, "");
+                entry.panes.add(new AssistantHistory.Pane(String.format("Testo dall'immagine — %s  (%.0f s)", ImageText.model(), seconds), result, null));
+                AssistantHistory.addImage(entry, picture);
+                AssistantHistory.add(entry);
+            }
             ui(() -> {
                 if (result == null) {
                     status.setText("Fermato.");
@@ -630,6 +708,11 @@ public final class AssistantWindow {
             long t = System.nanoTime();
             LinkAdder.Result result = new LinkAdder(ollama).add(body, wish, message -> ui(() -> status.setText(message)));
             double seconds = (System.nanoTime() - t) / 1e9;
+            AssistantHistory.Entry entry = historyEntry(MarxistAssistant.Task.LINK, "", wish, body);
+            entry.panes.add(new AssistantHistory.Pane("Il tuo testo con i link", result.markdown, result.html));
+            for (LinkAdder.Link link : result.links)
+                entry.sources.add(new AssistantHistory.Source("\"" + link.phrase + "\" → " + link.title, link.url));
+            AssistantHistory.add(entry);
             ui(() -> {
                 area.getProperties().put("html", result.html);
                 area.setText(result.markdown);
@@ -705,19 +788,26 @@ public final class AssistantWindow {
                     area.setPromptText(reads ? "⏳ Legge i " + read + " passaggi degli articoli prima di scrivere…" : "⏳ Carica il modello…");
                     waiting.play();
                 });
+                StringBuilder written = new StringBuilder();
                 try {
-                    answers[i] = assistant.run(task, engine, req, body, passages, own, keepAlive, piece -> ui(() -> {
-                        if (started.compareAndSet(false, true)) {
-                            waiting.stop();
-                            area.setPromptText("");
-                        }
-                        area.appendText(piece);
-                    }), cancelled::get);
+                    answers[i] = assistant.run(task, engine, req, body, passages, own, keepAlive, piece -> {
+                        written.append(piece);
+                        ui(() -> {
+                            if (started.compareAndSet(false, true)) {
+                                waiting.stop();
+                                area.setPromptText("");
+                            }
+                            area.appendText(piece);
+                        });
+                    }, cancelled::get);
+                    // stopped halfway: keep what was already written
+                    if ((answers[i] == null || answers[i].isBlank()) && written.length() > 0) answers[i] = written.toString();
                 } catch (Exception e) {
                     String hint = String.valueOf(e.getMessage()).toLowerCase().contains("memory")
                             ? "\n\nNon c'è abbastanza memoria libera: chiudi qualche programma e riprova." : "";
-                    answers[i] = "Errore: " + e.getMessage() + hint;
-                    ui(() -> area.appendText("\n\n" + answers[pane]));
+                    String error = "Errore: " + e.getMessage() + hint;
+                    answers[i] = (written.length() > 0 ? written + "\n\n" : "") + error;
+                    ui(() -> area.appendText("\n\n" + error));
                 }
                 ui(() -> {
                     waiting.stop();
@@ -726,6 +816,13 @@ public final class AssistantWindow {
                 times[i] = String.format("%.0f s", (System.nanoTime() - t) / 1e9);
                 ui(() -> header(pane).setText(header(pane).getText() + "  (" + times[pane] + ")"));
             }
+            AssistantHistory.Entry entry = historyEntry(task, engines.size() > 1 ? COMPARE : engines.get(0).label, req, body);
+            for (int i = 0; i < engines.size(); i++)
+                entry.panes.add(new AssistantHistory.Pane(engines.get(i).label + " — " + assistant.modelOf(engines.get(i))
+                        + (times[i] == null ? "" : "  (" + times[i] + ")"), answers[i], null));
+            for (MarxistIndex.Passage p : passages) entry.sources.add(source(p));
+            if (cancelled.get()) entry.note = "fermata a metà";
+            AssistantHistory.add(entry);
             String saved = engines.size() > 1 && !cancelled.get() ? saveComparison(task, req, body, engines, answers, times, passages) : null;
             ui(() -> status.setText(cancelled.get() ? "Fermato." : saved != null ? "Fatto. Confronto salvato in " + saved : "Fatto."));
         } catch (Exception e) {
@@ -751,6 +848,10 @@ public final class AssistantWindow {
         }
         if (found.isEmpty()) sources.getChildren().add(new Label("Nessun articolo trovato."));
         status.setText(String.format("Trovati %d articoli in %.1f s.", found.size(), seconds));
+    }
+
+    static AssistantHistory.Source source(MarxistIndex.Passage p) {
+        return new AssistantHistory.Source(p.title + (p.date.isBlank() ? "" : " — " + p.date) + (p.author.isBlank() ? "" : " — " + p.author), p.url);
     }
 
     private static String saveComparison(MarxistAssistant.Task task, String req, String body, List<MarxistAssistant.Engine> engines,

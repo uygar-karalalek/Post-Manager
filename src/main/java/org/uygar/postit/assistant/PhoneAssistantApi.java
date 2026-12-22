@@ -190,8 +190,10 @@ public final class PhoneAssistantApi {
             }, "ai-telefono-attesa");
             heartbeat.setDaemon(true);
             heartbeat.start();
+            StringBuilder written = new StringBuilder();
             try {
                 assistant.run(task, engine, request, text, passages, mine, "10m", piece -> {
+                    written.append(piece);
                     writing.set(true);
                     JsonObject chunk = new JsonObject();
                     chunk.addProperty("text", piece);
@@ -201,6 +203,8 @@ public final class PhoneAssistantApi {
                 done.addProperty("done", true);
                 done.addProperty("seconds", (System.nanoTime() - begin) / 1_000_000_000L);
                 out.line(done);
+                remember(task, engine, request, text, written, passages, out.closed.get() ? "interrotta dal telefono" : null,
+                        (System.nanoTime() - begin) / 1_000_000_000L);
             } catch (Exception e) {
                 String message = String.valueOf(e.getMessage());
                 if (message.toLowerCase().contains("memory"))
@@ -212,6 +216,18 @@ public final class PhoneAssistantApi {
         } finally {
             BUSY.release();
         }
+    }
+
+    /** The phone's request in the Cronologia of the assistant, as on the PC. */
+    private void remember(MarxistAssistant.Task task, MarxistAssistant.Engine engine, String request, String text, CharSequence written,
+                          List<MarxistIndex.Passage> passages, String note, long seconds) {
+        AssistantHistory.Entry entry = AssistantHistory.entry(task, engine.label, request,
+                task.onPost() || task == MarxistAssistant.Task.CHECK || task == MarxistAssistant.Task.REWORK ? text : "", "telefono");
+        entry.panes.add(new AssistantHistory.Pane(engine.label + " — " + assistant.modelOf(engine) + "  (" + seconds + " s)",
+                written.toString(), null));
+        for (MarxistIndex.Passage p : passages) entry.sources.add(AssistantWindow.source(p));
+        entry.note = note;
+        AssistantHistory.add(entry);
     }
 
     /** Links on the phone's text: the text never changes (see {@link LinkAdder}). */
@@ -240,6 +256,11 @@ public final class PhoneAssistantApi {
                 links.add(item);
             }
             answer.add("links", links);
+            AssistantHistory.Entry entry = AssistantHistory.entry(MarxistAssistant.Task.LINK, "", string(body, "request"), text, "telefono");
+            entry.panes.add(new AssistantHistory.Pane("Il tuo testo con i link", result.markdown, result.html));
+            for (LinkAdder.Link link : result.links)
+                entry.sources.add(new AssistantHistory.Source("\"" + link.phrase + "\" → " + link.title, link.url));
+            AssistantHistory.add(entry);
             send(exchange, 200, answer);
         } finally {
             BUSY.release();
@@ -276,6 +297,13 @@ public final class PhoneAssistantApi {
             answer.addProperty("text", text == null ? "" : text);
             answer.addProperty("seconds", (System.nanoTime() - begin) / 1_000_000_000L);
             answer.addProperty("model", ImageText.model());
+            if (text != null && !text.isBlank()) {
+                AssistantHistory.Entry entry = AssistantHistory.entry(MarxistAssistant.Task.IMAGE_TEXT, "", string(body, "request"), "", "telefono");
+                entry.panes.add(new AssistantHistory.Pane("Testo dall'immagine — " + ImageText.model()
+                        + "  (" + (System.nanoTime() - begin) / 1_000_000_000L + " s)", text, null));
+                AssistantHistory.addImage(entry, image);
+                AssistantHistory.add(entry);
+            }
             send(exchange, 200, answer);
         } finally {
             BUSY.release();
